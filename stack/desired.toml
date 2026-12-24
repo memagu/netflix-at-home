@@ -1,0 +1,113 @@
+# Desired state for the stack. Secrets and deployment URLs live in .env.
+# Applied idempotently by the provisioner.
+
+[locale]
+ui_language = "en-US"
+metadata_language = "en"
+metadata_country = "SE"
+subtitle_languages = ["en", "sv"]
+
+[jellyfin]
+server_name = "netflix-at-home"
+remote_access = true
+auto_port_mapping = false
+hardware_acceleration = "none"
+
+[[jellyfin.libraries]]
+name = "Movies"
+collection_type = "movies"
+path = "/media/movies"
+
+[[jellyfin.libraries]]
+name = "Shows"
+collection_type = "tvshows"
+path = "/media/shows"
+
+[jellyfin_enhanced]
+enabled = true
+version = "12.19.0.0"
+asset = "Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip"
+url = "https://github.com/n00bcodr/Jellyfin-Enhanced/releases/download/12.19.0.0/Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip"
+sha256 = "57fb5f9a38615fb0d37f476bf435b3b452d34b0dd0b49f78d340d94ba1b9ef7c"
+seerr_integration = true
+show_search_results = true
+requests_page = true
+downloads_in_requests = true
+auto_import_users = true
+
+[qbittorrent]
+save_path = "/downloads"
+temp_path = "/downloads/incomplete"
+# main had a temp path configured but never enabled it; set true to keep partials separate.
+temp_path_enabled = false
+seed_ratio = 1.2
+share_limit_action = "stop" # stop | remove | remove_with_content
+excluded_file_names = ["*.lnk"]
+queueing_enabled = true
+upnp = false
+locale = "en"
+categories = ["radarr", "tv-sonarr"]
+
+[radarr]
+root_folder = "/movies"
+quality_profile = "HD-1080p"
+
+[radarr.download_client]
+category = "radarr"
+remove_completed = true
+remove_failed = true
+
+[sonarr]
+root_folder = "/shows"
+quality_profile = "HD-1080p"
+
+[sonarr.download_client]
+category = "tv-sonarr"
+remove_completed = true
+remove_failed = true
+
+[prowlarr]
+sync_level = "fullSync"
+
+[solver]
+enabled = true
+tag = "solver"
+request_timeout = 60
+
+[[prowlarr.indexers]]
+id = "1337x"
+solver = true
+
+[[prowlarr.indexers]]
+id = "thepiratebay"
+
+[[prowlarr.indexers]]
+id = "eztv"
+solver = true
+
+[[prowlarr.indexers]]
+id = "kickasstorrents-to"
+solver = true
+
+[[prowlarr.indexers]]
+id = "limetorrents"
+
+[[prowlarr.indexers]]
+id = "torrentdownloads"
+
+[[prowlarr.indexers]]
+id = "internetarchive"
+
+# Native Prowlarr definitions (not YAML); selected by schema name.
+[[prowlarr.indexers]]
+name = "Knaben"
+
+[[prowlarr.indexers]]
+name = "RuTracker.org"
+solver = true
+
+[seerr]
+application_title = "Netflix at Home"
+auto_approve = true
+allow_4k = false
+show_advanced_requests = false

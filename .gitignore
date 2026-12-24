@@ -1,10 +1,4 @@
-**/*log*
-**/*cache*
-**/Sentry/
-*.db-wal
-*.db-shm
-*.pid
-config/prowlarr/Definitions/
-
+config/
 downloads/
 media/
+.env
