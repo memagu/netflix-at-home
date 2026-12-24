@@ -98,6 +98,14 @@ id = "torrentdownloads"
 [[prowlarr.indexers]]
 id = "internetarchive"
 
+# Native Prowlarr definitions (not YAML); selected by schema name.
+[[prowlarr.indexers]]
+name = "Knaben"
+
+[[prowlarr.indexers]]
+name = "RuTracker.org"
+solver = true
+
 [seerr]
 application_title = "Netflix at Home"
 auto_approve = true

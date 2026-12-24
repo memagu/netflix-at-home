@@ -1,15 +1,4 @@
-# Runtime state — apps own their databases and configs here
-/config/*
-!/config/*/
-/config/*/*
-!/config/*/.gitkeep
-
-/downloads/*
-!/downloads/.gitkeep
-
-/media/*
-!/media/*/
-/media/*/*
-!/media/*/.gitkeep
-
+config/
+downloads/
+media/
 .env
