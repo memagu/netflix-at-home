@@ -2,3 +2,5 @@ config/
 downloads/
 media/
 .env
+__pycache__/
+*.pyc
