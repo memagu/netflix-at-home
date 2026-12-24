@@ -1,157 +1,156 @@
 name: netflix-at-home
 
 services:
-  # Download client
+  # Download client — host network for peer connectivity/IPv6 and no NAT layer.
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
-    container_name: qbittorrent
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495
+    network_mode: host
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
-      - WEBUI_PORT=8080
-      - TORRENTING_PORT=6881
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Stockholm}
+      WEBUI_PORT: ${QBIT_WEBUI_PORT:-8080}
+      TORRENTING_PORT: ${QBIT_TORRENT_PORT:-6881}
     volumes:
       - ./config/qbittorrent:/config
       - ./downloads:/downloads
-    # ports:
-    #   - 8080:8080
-    #   - 6881:6881
-    #   - 6881:6881/udp
     restart: unless-stopped
-    network_mode: host
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${QBIT_WEBUI_PORT:-8080}/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
-  # Indexers
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
-    container_name: prowlarr
+    image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Stockholm}
     volumes:
       - ./config/prowlarr:/config
     ports:
-      - 9696:9696
+      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${PROWLARR_PORT:-9696}:9696"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9696/ping >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
-  # Movies
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
-    container_name: radarr
+    image: lscr.io/linuxserver/radarr:7.1.2.11103-ls332
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Stockholm}
     volumes:
       - ./config/radarr:/config
       - ./media/movies:/movies
       - ./downloads:/downloads
     ports:
-      - 7878:7878
-    restart: unless-stopped
-    depends_on:
-      - prowlarr
-      - qbittorrent
+      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${RADARR_PORT:-7878}:7878"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:7878/ping >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
-  # Shows
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
-    container_name: sonarr
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls10
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Stockholm}
     volumes:
       - ./config/sonarr:/config
       - ./media/shows:/shows
       - ./downloads:/downloads
     ports:
-      - 8989:8989
-    restart: unless-stopped
-    depends_on:
-      - prowlarr
-      - qbittorrent
+      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${SONARR_PORT:-8989}:8989"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8989/ping >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
-  # Subtitles
   bazarr:
-    image: lscr.io/linuxserver/bazarr:latest
-    container_name: bazarr
+    image: lscr.io/linuxserver/bazarr:v1.6.3-ls378
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Stockholm}
     volumes:
       - ./config/bazarr:/config
       - ./media/movies:/movies
-      - ./media/tv:/tv
+      - ./media/shows:/shows
     ports:
-      - 6767:6767
+      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${BAZARR_PORT:-6767}:6767"
     restart: unless-stopped
-    depends_on:
-      - prowlarr
-      - qbittorrent
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:6767/api/system/ping >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
-  # Music
-  lidarr:
-    image: lscr.io/linuxserver/lidarr:latest
-    container_name: lidarr
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
-    volumes:
-      - ./config/lidarr:/config
-      - ./media/music:/music
-      - ./downloads:/downloads
-    ports:
-      - 8686:8686
-    restart: unless-stopped
-    depends_on:
-      - prowlarr
-      - qbittorrent
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-
-  # Books
-  readarr:
-    image: lscr.io/linuxserver/readarr:develop
-    container_name: readarr
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
-    volumes:
-      - ./config/readarr:/config
-      - ./media/books:/books
-      - ./downloads:/downloads
-    ports:
-      - 8787:8787
-    restart: unless-stopped
-    depends_on:
-      - prowlarr
-      - qbittorrent
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-
-  # Media server
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:latest
-    container_name: jellyfin
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls65
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Stockholm
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Stockholm}
+      JELLYFIN_PublishedServerUrl: ${WATCH_URL:-http://localhost:8096}
     volumes:
       - ./config/jellyfin:/config
       - ./media:/media
     ports:
-      - 8096:8096
-      - 8920:8920 # Optional: https
+      - "${PUBLIC_BIND_ADDR:-0.0.0.0}:${JELLYFIN_PORT:-8096}:8096"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8096/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    init: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      TZ: ${TZ:-Europe/Stockholm}
+      PORT: 5055
+      API_KEY: ${SEERR_API_KEY:-}
+    volumes:
+      - ./config/seerr:/app/config
+    ports:
+      - "${PUBLIC_BIND_ADDR:-0.0.0.0}:${SEERR_PORT:-5055}:5055"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:5055/api/v1/settings/public || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    environment:
+      TZ: ${TZ:-Europe/Stockholm}
+      LOG_LEVEL: info
     restart: unless-stopped

@@ -1,10 +1,15 @@
-**/*log*
-**/*cache*
-**/Sentry/
-*.db-wal
-*.db-shm
-*.pid
-config/prowlarr/Definitions/
+# Runtime state — apps own their databases and configs here
+/config/*
+!/config/*/
+/config/*/*
+!/config/*/.gitkeep
 
-downloads/
-media/
+/downloads/*
+!/downloads/.gitkeep
+
+/media/*
+!/media/*/
+/media/*/*
+!/media/*/.gitkeep
+
+.env
