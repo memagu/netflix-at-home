@@ -1,20 +1,61 @@
 name: netflix-at-home
 
+x-provision-env: &provision-env
+  PUID: ${PUID:-1000}
+  PGID: ${PGID:-1000}
+  QBIT_USERNAME: ${QBIT_USERNAME:-admin}
+  QBIT_PASSWORD: ${QBIT_PASSWORD:-change-this-password}
+  QBIT_WEBUI_PORT: ${QBIT_WEBUI_PORT:-8080}
+  JELLYFIN_ADMIN_USER: ${JELLYFIN_ADMIN_USER:-admin}
+  JELLYFIN_ADMIN_PASSWORD: ${JELLYFIN_ADMIN_PASSWORD:-change-this-password}
+  WATCH_URL: ${WATCH_URL:-http://localhost:8096}
+  REQUESTS_URL: ${REQUESTS_URL:-http://localhost:5055}
+
 services:
   # One-shot pre-start: runtime dirs/ownership, qBittorrent credentials, pinned JE plugin.
   seed:
     build: ./stack/provision
     command: ["seed"]
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
-      QBIT_USERNAME: ${QBIT_USERNAME:-admin}
-      QBIT_PASSWORD: ${QBIT_PASSWORD:-change-this-password}
+      <<: *provision-env
     volumes:
       - ./config:/config
       - ./downloads:/downloads
       - ./media:/media
       - ./stack/desired.toml:/app/desired.toml:ro
+    restart: "no"
+
+  # One-shot API wiring once the apps are healthy.
+  provision:
+    build: ./stack/provision
+    command: ["apply"]
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      <<: *provision-env
+    volumes:
+      - ./config:/config:ro
+      - ./downloads:/downloads:ro
+      - ./media:/media:ro
+      - ./stack/desired.toml:/app/desired.toml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      qbittorrent:
+        condition: service_healthy
+      prowlarr:
+        condition: service_healthy
+      radarr:
+        condition: service_healthy
+      sonarr:
+        condition: service_healthy
+      bazarr:
+        condition: service_healthy
+      jellyfin:
+        condition: service_healthy
+      seerr:
+        condition: service_healthy
     restart: "no"
 
   # Download client — host network for peer connectivity/IPv6 and no NAT layer.

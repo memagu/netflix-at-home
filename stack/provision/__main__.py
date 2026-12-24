@@ -6,6 +6,7 @@ import argparse
 import os
 import sys
 
+from .apply import apply
 from .config import ConfigError, load_desired, load_env
 from .je_plugin import SeedError
 from .seed import seed
@@ -14,7 +15,7 @@ from .verify import verify
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="provision")
-    parser.add_argument("command", choices=("seed", "verify"))
+    parser.add_argument("command", choices=("seed", "apply", "verify"))
     parser.add_argument(
         "--desired", default=os.environ.get("DESIRED_TOML", "/app/desired.toml")
     )
@@ -34,6 +35,14 @@ def main() -> int:
             print(f"seed failed: {exc}", file=sys.stderr)
             return 1
         print("\n".join(f"changed: {c}" for c in changes) if changes else "seed: no changes")
+        return 0
+
+    if args.command == "apply":
+        try:
+            apply(desired, env)
+        except Exception as exc:
+            print(f"apply failed: {exc}", file=sys.stderr)
+            return 1
         return 0
 
     failures = verify(desired, env)

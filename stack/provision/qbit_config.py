@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import base64
+import configparser
 import hashlib
 import hmac
+import io
 import os
 import re
 from pathlib import Path
@@ -31,66 +33,40 @@ def password_matches(stored: str | None, password: str) -> bool:
     return hmac.compare_digest(actual, expected)
 
 
-def _get(text: str, section: str, key: str) -> str | None:
-    in_section = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            in_section = stripped == f"[{section}]"
-        elif in_section and line.startswith(f"{key}="):
-            return line.split("=", 1)[1]
-    return None
-
-
-def _set(text: str, section: str, values: dict[str, str]) -> str:
-    lines = text.splitlines()
-    header = f"[{section}]"
-    if header not in lines:
-        lines += ["", header, *(f"{key}={value}" for key, value in values.items())]
-        return "\n".join(lines).lstrip("\n") + "\n"
-
-    start = lines.index(header)
-    end = next(
-        (i for i in range(start + 1, len(lines)) if lines[i].startswith("[")),
-        len(lines),
-    )
-    remaining = dict(values)
-    for i in range(start + 1, end):
-        key = lines[i].split("=", 1)[0]
-        if key in remaining:
-            lines[i] = f"{key}={remaining.pop(key)}"
-    lines[end:end] = [f"{key}={value}" for key, value in remaining.items()]
-    return "\n".join(lines) + "\n"
+def _parse(text: str) -> configparser.ConfigParser:
+    config = configparser.ConfigParser(interpolation=None, delimiters=("=",))
+    config.optionxform = str
+    config.read_string(text)
+    return config
 
 
 def seed_file(path: Path, username: str, password: str) -> bool:
     """Write credentials if they don't already match; return True if changed."""
-    text = path.read_text() if path.exists() else ""
+    config = _parse(path.read_text() if path.exists() else "")
     if (
-        _get(text, "WebUI", "Username") == username
-        and password_matches(_get(text, "WebUI", "Password_PBKDF2"), password)
+        config.has_section("WebUI")
+        and config.get("WebUI", "Username", fallback=None) == username
+        and password_matches(config.get("WebUI", "Password_PBKDF2", fallback=None), password)
     ):
         return False
 
-    text = _set(text, "LegalNotice", {"Accepted": "true"})
-    text = _set(
-        text,
-        "WebUI",
-        {
-            "Address": "*",
-            "ServerDomains": "*",
-            "Username": username,
-            "Password_PBKDF2": hash_password(password),
-        },
-    )
+    config["LegalNotice"] = {"Accepted": "true"}
+    config["WebUI"] = {
+        "Address": "*",
+        "ServerDomains": "*",
+        "Username": username,
+        "Password_PBKDF2": hash_password(password),
+    }
+    out = io.StringIO()
+    config.write(out, space_around_delimiters=False)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(out.getvalue())
     return True
 
 
 def credentials_match(path: Path, username: str, password: str) -> bool:
-    text = path.read_text() if path.exists() else ""
+    config = _parse(path.read_text() if path.exists() else "")
     return (
-        _get(text, "WebUI", "Username") == username
-        and password_matches(_get(text, "WebUI", "Password_PBKDF2"), password)
+        config.get("WebUI", "Username", fallback=None) == username
+        and password_matches(config.get("WebUI", "Password_PBKDF2", fallback=None), password)
     )

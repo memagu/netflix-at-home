@@ -12,12 +12,9 @@ APPS = ("qbittorrent", "prowlarr", "radarr", "sonarr", "bazarr", "jellyfin", "se
 
 
 def _chown_tree(path: Path, env: Env) -> None:
-    if os.geteuid() != 0 or not path.exists():
-        return
-    for root, dirs, files in os.walk(path):
-        os.chown(root, env.puid, env.pgid)
-        for name in dirs + files:
-            os.chown(os.path.join(root, name), env.puid, env.pgid)
+    if os.geteuid() == 0 and path.exists():
+        for item in (path, *path.rglob("*")):
+            os.chown(item, env.puid, env.pgid)
 
 
 def seed(

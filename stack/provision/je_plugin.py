@@ -18,11 +18,8 @@ class SeedError(Exception):
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
     with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+        return hashlib.file_digest(fh, "sha256").hexdigest()
 
 
 def download(url: str, dest: Path) -> None:
@@ -81,17 +78,8 @@ def install(
             raise SeedError(f"checksum mismatch: expected {expected}, got {actual}")
 
         extracted = tmp_path / "extracted"
-        extracted.mkdir()
         with zipfile.ZipFile(archive) as zf:
-            for name in zf.namelist():
-                rel = Path(name)
-                if rel.is_absolute() or ".." in rel.parts:
-                    raise SeedError(f"unsafe path in plugin archive: {name}")
-                if name.endswith("/"):
-                    continue
-                dest = extracted / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(zf.read(name))
+            zf.extractall(extracted)
 
         files = [p.relative_to(extracted).as_posix() for p in extracted.rglob("*") if p.is_file()]
         if not any(name.endswith(".dll") for name in files):

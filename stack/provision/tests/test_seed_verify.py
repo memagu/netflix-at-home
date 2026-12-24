@@ -5,7 +5,7 @@ import pytest
 from provision.config import Env
 from provision.je_plugin import sha256_file
 from provision.seed import seed
-from provision.verify import verify
+from provision.verify import verify_static
 
 
 def desired(enabled, sha="0" * 64):
@@ -26,18 +26,21 @@ def paths(tmp_path):
     return tmp_path / "config", tmp_path / "downloads", tmp_path / "media"
 
 
-def test_seed_without_je(paths):
+@pytest.fixture
+def env():
+    return Env(1000, 1000, "admin", "secret", 8080, "admin", "secret", "http://watch", "http://requests")
+
+
+def test_seed_without_je(paths, env):
     config, downloads, media = paths
-    env = Env(1000, 1000, "admin", "secret")
     changes = seed(desired(False), env, config, downloads, media)
     assert len(changes) == 1
-    assert verify(desired(False), env, config, downloads, media) == []
+    assert verify_static(desired(False), env, config, downloads, media) == []
     assert (media / "movies").is_dir()
 
 
-def test_seed_with_je_is_idempotent(paths, tmp_path):
+def test_seed_with_je_is_idempotent(paths, env, tmp_path):
     config, downloads, media = paths
-    env = Env(1000, 1000, "admin", "secret")
     archive = tmp_path / "je.zip"
     with zipfile.ZipFile(archive, "w") as zf:
         zf.writestr("Jellyfin.Plugin.JellyfinEnhanced.dll", b"dll")
@@ -47,11 +50,10 @@ def test_seed_with_je_is_idempotent(paths, tmp_path):
         dest.write_bytes(archive.read_bytes())
 
     assert len(seed(cfg, env, config, downloads, media, fetch=fetch)) == 2
-    assert verify(cfg, env, config, downloads, media) == []
+    assert verify_static(cfg, env, config, downloads, media) == []
     assert seed(cfg, env, config, downloads, media, fetch=fetch) == []
 
 
-def test_verify_reports_missing(paths):
+def test_verify_reports_missing(paths, env):
     config, downloads, media = paths
-    env = Env(1000, 1000, "admin", "secret")
-    assert verify(desired(False), env, config, downloads, media)
+    assert verify_static(desired(False), env, config, downloads, media)
