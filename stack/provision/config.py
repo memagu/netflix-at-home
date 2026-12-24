@@ -23,6 +23,10 @@ class Env:
     jellyfin_admin_password: str
     watch_url: str
     requests_url: str
+    public_mode: bool
+
+
+DEFAULT_PASSWORD = "change-this-password"
 
 
 def load_desired(path: str | Path) -> dict:
@@ -46,7 +50,7 @@ def load_desired(path: str | Path) -> dict:
 
 def load_env() -> Env:
     try:
-        return Env(
+        env = Env(
             puid=int(os.environ["PUID"]),
             pgid=int(os.environ["PGID"]),
             qbit_username=os.environ["QBIT_USERNAME"],
@@ -56,6 +60,10 @@ def load_env() -> Env:
             jellyfin_admin_password=os.environ["JELLYFIN_ADMIN_PASSWORD"],
             watch_url=os.environ["WATCH_URL"],
             requests_url=os.environ["REQUESTS_URL"],
+            public_mode=os.environ.get("PUBLIC_MODE", "false").lower() in ("1", "true", "yes"),
         )
     except (KeyError, ValueError) as exc:
         raise ConfigError(f"invalid environment: {exc}") from exc
+    if env.public_mode and DEFAULT_PASSWORD in (env.qbit_password, env.jellyfin_admin_password):
+        raise ConfigError("PUBLIC_MODE=true requires changing the default qBittorrent/Jellyfin passwords")
+    return env
