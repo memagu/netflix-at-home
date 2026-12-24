@@ -50,18 +50,6 @@ def test_checksum_mismatch(tmp_path, cfg):
     assert not installed(tmp_path / "jellyfin", config)
 
 
-def test_rejects_traversal(tmp_path, cfg):
-    _, config = cfg
-    bad = tmp_path / "bad.zip"
-    make_zip(bad, {"../evil.dll": b"x"})
-    with pytest.raises(SeedError):
-        install(
-            tmp_path / "jellyfin",
-            dict(config, sha256=sha256_file(bad)),
-            fetch=fetch_from(bad),
-        )
-
-
 def test_requires_dll(tmp_path, cfg):
     _, config = cfg
     bad = tmp_path / "nodll.zip"

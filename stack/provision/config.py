@@ -18,6 +18,11 @@ class Env:
     pgid: int
     qbit_username: str
     qbit_password: str
+    qbit_webui_port: int
+    jellyfin_admin_user: str
+    jellyfin_admin_password: str
+    watch_url: str
+    requests_url: str
 
 
 def load_desired(path: str | Path) -> dict:
@@ -46,6 +51,11 @@ def load_env() -> Env:
             pgid=int(os.environ["PGID"]),
             qbit_username=os.environ["QBIT_USERNAME"],
             qbit_password=os.environ["QBIT_PASSWORD"],
+            qbit_webui_port=int(os.environ["QBIT_WEBUI_PORT"]),
+            jellyfin_admin_user=os.environ["JELLYFIN_ADMIN_USER"],
+            jellyfin_admin_password=os.environ["JELLYFIN_ADMIN_PASSWORD"],
+            watch_url=os.environ["WATCH_URL"],
+            requests_url=os.environ["REQUESTS_URL"],
         )
     except (KeyError, ValueError) as exc:
         raise ConfigError(f"invalid environment: {exc}") from exc

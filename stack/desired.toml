@@ -50,7 +50,8 @@ categories = ["radarr", "tv-sonarr"]
 
 [radarr]
 root_folder = "/movies"
-quality_profile = "HD-1080p"
+# created by provisioning, ported from main: all 1080p + 2160p qualities, upgrades on
+quality_profile = "HD+"
 
 [radarr.download_client]
 category = "radarr"
@@ -59,7 +60,7 @@ remove_failed = true
 
 [sonarr]
 root_folder = "/shows"
-quality_profile = "HD-1080p"
+quality_profile = "HD+"
 
 [sonarr.download_client]
 category = "tv-sonarr"

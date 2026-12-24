@@ -35,17 +35,28 @@ def test_je_requires_pin_fields(tmp_path):
         load_desired(path)
 
 
+ENV_KEYS = {
+    "PUID": "1000",
+    "PGID": "1000",
+    "QBIT_USERNAME": "u",
+    "QBIT_PASSWORD": "p",
+    "QBIT_WEBUI_PORT": "8080",
+    "JELLYFIN_ADMIN_USER": "admin",
+    "JELLYFIN_ADMIN_PASSWORD": "secret",
+    "WATCH_URL": "http://watch",
+    "REQUESTS_URL": "http://requests",
+}
+
+
 def test_load_env(monkeypatch):
-    monkeypatch.setenv("PUID", "1000")
-    monkeypatch.setenv("PGID", "1000")
-    monkeypatch.setenv("QBIT_USERNAME", "u")
-    monkeypatch.setenv("QBIT_PASSWORD", "p")
+    for key, value in ENV_KEYS.items():
+        monkeypatch.setenv(key, value)
     env = load_env()
-    assert (env.puid, env.pgid, env.qbit_username) == (1000, 1000, "u")
+    assert (env.puid, env.qbit_username, env.qbit_webui_port) == (1000, "u", 8080)
 
 
 def test_load_env_missing(monkeypatch):
-    for key in ("PUID", "PGID", "QBIT_USERNAME", "QBIT_PASSWORD"):
+    for key in ENV_KEYS:
         monkeypatch.delenv(key, raising=False)
     with pytest.raises(ConfigError):
         load_env()

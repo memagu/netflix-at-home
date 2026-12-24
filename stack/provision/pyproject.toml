@@ -3,6 +3,7 @@ name = "netflix-at-home-provisioner"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "pyyaml>=6,<7",
     "requests>=2.32,<3",
 ]
 
