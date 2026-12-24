@@ -1,22 +1,20 @@
-"""Install a pinned Jellyfin Enhanced release zip into Jellyfin's plugin directory."""
+"""Install a pinned Jellyfin Enhanced zip into Jellyfin's plugin directory."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable
 
-PLUGIN_DIR_PREFIX = "JellyfinEnhanced"
+import requests
 
 
 class SeedError(Exception):
-    """Seeding failed."""
+    pass
 
 
 def sha256_file(path: Path) -> str:
@@ -30,103 +28,79 @@ def sha256_file(path: Path) -> str:
 def download(url: str, dest: Path) -> None:
     if not url.startswith("https://"):
         raise SeedError(f"refusing non-HTTPS download: {url}")
-    request = urllib.request.Request(url, headers={"User-Agent": "netflix-at-home-provisioner"})
-    with urllib.request.urlopen(request, timeout=60) as resp, dest.open("wb") as out:
-        shutil.copyfileobj(resp, out)
+    with requests.get(
+        url, stream=True, timeout=60, headers={"User-Agent": "netflix-at-home-provisioner"}
+    ) as response:
+        response.raise_for_status()
+        with dest.open("wb") as out:
+            for chunk in response.iter_content(1024 * 1024):
+                out.write(chunk)
 
 
-def _extract_safe(archive: Path, target: Path) -> list[str]:
-    files: list[str] = []
-    with zipfile.ZipFile(archive) as zf:
-        for info in zf.infolist():
-            name = info.filename
-            if info.is_dir():
-                continue
-            pure = Path(name)
-            if pure.is_absolute() or ".." in pure.parts or "\\" in name:
-                raise SeedError(f"unsafe path in plugin archive: {name}")
-            dest = target / pure
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            with zf.open(info) as src, dest.open("wb") as out:
-                shutil.copyfileobj(src, out)
-            files.append(pure.as_posix())
-    if not any(f.lower().endswith(".dll") for f in files):
-        raise SeedError("plugin archive contains no DLL")
-    return files
-
-
-def plugin_path(jellyfin_config_dir: Path, config: Mapping[str, object]) -> Path:
+def plugin_path(jellyfin_config_dir: Path, config: dict) -> Path:
     return (
         jellyfin_config_dir
         / "data"
         / "plugins"
-        / f"{PLUGIN_DIR_PREFIX}_{config['version']}"
+        / f"JellyfinEnhanced_{config['version']}"
     )
 
 
-def is_installed(jellyfin_config_dir: Path, config: Mapping[str, object]) -> bool:
+def installed(jellyfin_config_dir: Path, config: dict) -> bool:
     target = plugin_path(jellyfin_config_dir, config)
     marker = target / ".installed.json"
     if not marker.exists():
         return False
     try:
         meta = json.loads(marker.read_text())
-    except (OSError, ValueError):
+    except ValueError:
         return False
-    if meta.get("sha256") != str(config["sha256"]).lower():
-        return False
-    files = meta.get("files")
-    return isinstance(files, list) and all((target / f).exists() for f in files)
+    return meta.get("sha256") == config["sha256"].lower() and all(
+        (target / name).is_file() for name in meta.get("files", [])
+    )
 
 
 def install(
     jellyfin_config_dir: Path,
-    config: Mapping[str, object],
+    config: dict,
     fetch: Callable[[str, Path], None] = download,
 ) -> bool:
-    """Install the pinned plugin; return True if anything changed."""
-    if is_installed(jellyfin_config_dir, config):
+    if installed(jellyfin_config_dir, config):
         return False
+
     target = plugin_path(jellyfin_config_dir, config)
-    plugins_root = target.parent
-    plugins_root.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=".je-", dir=plugins_root))
-    try:
-        archive = work / "plugin.zip"
-        fetch(str(config["url"]), archive)
+    plugins_dir = target.parent
+    plugins_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=plugins_dir) as tmp:
+        tmp_path = Path(tmp)
+        archive = tmp_path / "plugin.zip"
+        fetch(config["url"], archive)
+        expected = config["sha256"].lower()
         actual = sha256_file(archive)
-        expected = str(config["sha256"]).lower()
         if actual != expected:
-            raise SeedError(f"plugin checksum mismatch: expected {expected}, got {actual}")
-        extracted = work / "extract"
+            raise SeedError(f"checksum mismatch: expected {expected}, got {actual}")
+
+        extracted = tmp_path / "extracted"
         extracted.mkdir()
-        files = _extract_safe(archive, extracted)
+        with zipfile.ZipFile(archive) as zf:
+            for name in zf.namelist():
+                rel = Path(name)
+                if rel.is_absolute() or ".." in rel.parts:
+                    raise SeedError(f"unsafe path in plugin archive: {name}")
+                if name.endswith("/"):
+                    continue
+                dest = extracted / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(zf.read(name))
+
+        files = [p.relative_to(extracted).as_posix() for p in extracted.rglob("*") if p.is_file()]
+        if not any(name.endswith(".dll") for name in files):
+            raise SeedError("plugin archive contains no DLL")
         if target.exists():
             shutil.rmtree(target)
-        extracted.replace(target)
-    except Exception:
-        shutil.rmtree(work, ignore_errors=True)
-        raise
-    else:
-        shutil.rmtree(work, ignore_errors=True)
-    marker = target / ".installed.json"
-    marker.write_text(
-        json.dumps(
-            {
-                "version": config["version"],
-                "asset": config["asset"],
-                "sha256": str(config["sha256"]).lower(),
-                "files": files,
-            },
-            indent=2,
-        )
+        extracted.rename(target)
+
+    (target / ".installed.json").write_text(
+        json.dumps({"version": config["version"], "sha256": expected, "files": files})
     )
     return True
-
-
-def problems(jellyfin_config_dir: Path, config: Mapping[str, object]) -> list[str]:
-    if not is_installed(jellyfin_config_dir, config):
-        return [
-            f"Jellyfin Enhanced {config.get('version')} is not installed or checksum marker differs"
-        ]
-    return []

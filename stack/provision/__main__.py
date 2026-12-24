@@ -12,15 +12,13 @@ from .seed import seed
 from .verify import verify
 
 
-def main(argv: list[str] | None = None) -> int:
+def main() -> int:
     parser = argparse.ArgumentParser(prog="provision")
-    parser.add_argument(
-        "--desired",
-        default=os.environ.get("DESIRED_TOML", "/app/desired.toml"),
-        help="path to desired.toml",
-    )
     parser.add_argument("command", choices=("seed", "verify"))
-    args = parser.parse_args(argv)
+    parser.add_argument(
+        "--desired", default=os.environ.get("DESIRED_TOML", "/app/desired.toml")
+    )
+    args = parser.parse_args()
 
     try:
         desired = load_desired(args.desired)
@@ -35,10 +33,7 @@ def main(argv: list[str] | None = None) -> int:
         except (SeedError, OSError) as exc:
             print(f"seed failed: {exc}", file=sys.stderr)
             return 1
-        if changes:
-            print("\n".join(f"changed: {c}" for c in changes))
-        else:
-            print("seed: no changes")
+        print("\n".join(f"changed: {c}" for c in changes) if changes else "seed: no changes")
         return 0
 
     failures = verify(desired, env)

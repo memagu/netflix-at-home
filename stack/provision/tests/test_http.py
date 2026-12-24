@@ -1,9 +1,10 @@
 import json
 import threading
-import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from provision.http import HttpClient, HttpError
+import pytest
+
+from provision.http import ApiError, Client
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -12,8 +13,8 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def _send(self, code, payload=None):
-        body = json.dumps(payload or {}).encode()
+    def _send(self, code, payload):
+        body = json.dumps(payload).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -23,62 +24,45 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/flaky":
             type(self).hits.append(self.path)
-            if len(type(self).hits) < 3:
-                self._send(503, {"err": "loading"})
-            else:
-                self._send(200, {"ok": True})
-        elif self.path == "/notfound":
-            self._send(404, {"err": "nope"})
+            self._send(503 if len(type(self).hits) < 3 else 200, {"ok": True})
+        elif self.path == "/missing":
+            self._send(404, {"error": "nope"})
         else:
-            self._send(200, {"header": self.headers.get("X-Api-Key"), "ok": True})
+            self._send(200, {"key": self.headers.get("X-Api-Key")})
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length", 0))
-        raw = self.rfile.read(length)
-        ctype = self.headers.get("Content-Type")
-        if ctype == "application/json":
-            data = json.loads(raw)
-        else:
-            data = {"form": raw.decode()}
-        self._send(200, {"received": data})
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        body = json.loads(raw) if self.headers.get("Content-Type") == "application/json" else raw.decode()
+        self._send(200, {"body": body})
 
 
-class HttpClientTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.server = HTTPServer(("127.0.0.1", 0), Handler)
-        cls.port = cls.server.server_address[1]
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-
-    def test_get_and_auth_header(self):
-        client = HttpClient(f"http://127.0.0.1:{self.port}", headers={"X-Api-Key": "k"})
-        self.assertEqual(client.get_json("/x")["header"], "k")
-
-    def test_post_json_and_form(self):
-        client = HttpClient(f"http://127.0.0.1:{self.port}")
-        self.assertEqual(client.post_json("/x", {"a": 1}).json()["received"], {"a": 1})
-        self.assertIn("form", client.post_form("/x", {"a": "b"}).json()["received"])
-
-    def test_retries_503(self):
-        Handler.hits = []
-        client = HttpClient(
-            f"http://127.0.0.1:{self.port}", retries=2, backoff=0, sleep=lambda _: None
-        )
-        self.assertTrue(client.get_json("/flaky")["ok"])
-        self.assertEqual(len(Handler.hits), 3)
-
-    def test_http_error(self):
-        client = HttpClient(f"http://127.0.0.1:{self.port}", retries=0)
-        with self.assertRaises(HttpError) as ctx:
-            client.get("/notfound")
-        self.assertEqual(ctx.exception.status, 404)
+@pytest.fixture(scope="module")
+def url():
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_get_with_header(url):
+    client = Client(url, headers={"X-Api-Key": "k"})
+    assert client.get_json("/x")["key"] == "k"
+
+
+def test_post_json_and_form(url):
+    client = Client(url)
+    assert client.post_json("/x", {"a": 1}).json()["body"] == {"a": 1}
+    assert client.post_form("/x", {"a": "b"}).json()["body"] == "a=b"
+
+
+def test_retries_503(url):
+    Handler.hits = []
+    assert Client(url, backoff=0).get_json("/flaky")["ok"]
+    assert len(Handler.hits) == 3
+
+
+def test_raises_api_error(url):
+    with pytest.raises(ApiError) as exc:
+        Client(url).get("/missing")
+    assert exc.value.status == 404

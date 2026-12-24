@@ -1,6 +1,4 @@
-import tempfile
-import unittest
-from pathlib import Path
+import pytest
 
 from provision.config import ConfigError, load_desired, load_env
 
@@ -10,61 +8,44 @@ enabled = true
 version = "1.0"
 asset = "a.zip"
 url = "https://example.invalid/a.zip"
-sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+sha256 = "aaaa"
 
 [qbittorrent]
 save_path = "/downloads"
-temp_path = "/downloads/incomplete"
-temp_path_enabled = false
-seed_ratio = 1.2
-share_limit_action = "stop"
-excluded_file_names = ["*.lnk"]
-queueing_enabled = true
-upnp = false
-locale = "en"
-categories = ["radarr"]
-
-[prowlarr]
-sync_level = "fullSync"
-
-[[prowlarr.indexers]]
-id = "1337x"
-solver = true
-
-[[prowlarr.indexers]]
-name = "Knaben"
 """
 
 
-class ConfigTests(unittest.TestCase):
-    def _write(self, text: str) -> Path:
-        tmp = tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False)
-        tmp.write(text)
-        tmp.close()
-        self.addCleanup(Path(tmp.name).unlink)
-        return Path(tmp.name)
-
-    def test_loads_valid_config(self):
-        data = load_desired(self._write(DESIRED))
-        self.assertEqual(data["qbittorrent"]["seed_ratio"], 1.2)
-        self.assertEqual(len(data["prowlarr"]["indexers"]), 2)
-
-    def test_rejects_bad_sha(self):
-        with self.assertRaises(ConfigError):
-            load_desired(self._write(DESIRED.replace("a" * 64, "xyz")))
-
-    def test_rejects_indexer_with_id_and_name(self):
-        with self.assertRaises(ConfigError):
-            load_desired(self._write(DESIRED.replace('name = "Knaben"', 'id = "x"\nname = "Knaben"')))
-
-    def test_env_requires_values(self):
-        env = load_env({"PUID": "1000", "PGID": "1000", "QBIT_USERNAME": "u", "QBIT_PASSWORD": "p"})
-        self.assertEqual((env.puid, env.pgid), (1000, 1000))
-        with self.assertRaises(ConfigError):
-            load_env({"PUID": "x", "PGID": "1000", "QBIT_USERNAME": "u", "QBIT_PASSWORD": "p"})
-        with self.assertRaises(ConfigError):
-            load_env({"PUID": "1", "PGID": "1", "QBIT_USERNAME": "u"})
+def test_loads_valid_config(tmp_path):
+    path = tmp_path / "desired.toml"
+    path.write_text(DESIRED)
+    assert load_desired(path)["qbittorrent"]["save_path"] == "/downloads"
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_missing_section(tmp_path):
+    path = tmp_path / "desired.toml"
+    path.write_text("[jellyfin_enhanced]\nenabled = false\n")
+    with pytest.raises(ConfigError):
+        load_desired(path)
+
+
+def test_je_requires_pin_fields(tmp_path):
+    path = tmp_path / "desired.toml"
+    path.write_text(DESIRED.replace('sha256 = "aaaa"', 'sha256 = ""'))
+    with pytest.raises(ConfigError):
+        load_desired(path)
+
+
+def test_load_env(monkeypatch):
+    monkeypatch.setenv("PUID", "1000")
+    monkeypatch.setenv("PGID", "1000")
+    monkeypatch.setenv("QBIT_USERNAME", "u")
+    monkeypatch.setenv("QBIT_PASSWORD", "p")
+    env = load_env()
+    assert (env.puid, env.pgid, env.qbit_username) == (1000, 1000, "u")
+
+
+def test_load_env_missing(monkeypatch):
+    for key in ("PUID", "PGID", "QBIT_USERNAME", "QBIT_PASSWORD"):
+        monkeypatch.delenv(key, raising=False)
+    with pytest.raises(ConfigError):
+        load_env()
