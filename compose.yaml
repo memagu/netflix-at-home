@@ -10,6 +10,7 @@ x-provision-env: &provision-env
   JELLYFIN_ADMIN_PASSWORD: ${JELLYFIN_ADMIN_PASSWORD:-change-this-password}
   WATCH_URL: ${WATCH_URL:-http://localhost:8096}
   REQUESTS_URL: ${REQUESTS_URL:-http://localhost:5055}
+  PUBLIC_MODE: ${PUBLIC_MODE:-false}
 
 services:
   # One-shot pre-start: runtime dirs/ownership, qBittorrent credentials, pinned JE plugin.

@@ -60,3 +60,12 @@ def test_load_env_missing(monkeypatch):
         monkeypatch.delenv(key, raising=False)
     with pytest.raises(ConfigError):
         load_env()
+
+
+def test_public_mode_rejects_default_passwords(monkeypatch):
+    for key, value in ENV_KEYS.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("QBIT_PASSWORD", "change-this-password")
+    monkeypatch.setenv("PUBLIC_MODE", "true")
+    with pytest.raises(ConfigError):
+        load_env()

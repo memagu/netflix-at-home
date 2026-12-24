@@ -4,61 +4,155 @@
 
 # netflix-at-home
 
-A nearly fully preconfigured, Docker-based [*arr-stack](https://wiki.servarr.com/) and [Jellyfin](https://jellyfin.org/) setup for seamless streaming of movies, TV shows, music, and books.
+A preconfigured, config-as-code movie/TV stack for a Linux homelab:
 
-## Usage
-- Use **Jellyfin** to view media.
-- Add new media using **Radarr (movies)**, **Sonarr (shows)**, **Lidarr (movies)**, or **Readarr (books)**. 
+- **Jellyfin** + **Jellyfin Enhanced** — streaming and in-Jellyfin requests
+- **Seerr** (formerly Jellyseerr) — request portal for family accounts
+- **Radarr / Sonarr / Prowlarr / qBittorrent** — automatic search, download, import
+- **Bazarr** — subtitles (English + Swedish profile)
 
-### Web Endpoints
-- [Jellyfin (Media server)](http://localhost:8096/)
+All images and the Jellyfin Enhanced plugin are pinned. The provisioner wires the
+stack together on first boot; runtime databases and configs live in gitignored
+`config/`, so nothing app-managed is committed.
 
-- [Bazarr (Subtitles)](http://localhost:6767/)
-- [Radarr (Movies)](http://localhost:7878/)
-- [Sonarr (Shows)](http://localhost:8989/)
+## Requirements
 
-- [Lidarr (Music)](http://localhost:8686/)
+- Linux host with Docker Engine + Compose v2, or **rootful** Podman with the
+  compose provider.
+- Ports 8080 (qBittorrent WebUI; host network), 8096 (Jellyfin), 5055 (Seerr), and
+  the localhost-only admin ports must be free.
+- A media disk mounted at `./media` (or leave the defaults).
 
-- [Readarr (Books)](http://localhost:8787/)
+Known caveats:
+- **Windows/macOS** are not supported (qBittorrent uses host networking; Seerr's
+  SQLite config must not sit on an SMB mount).
+- **Rootless Podman** works, but the seed step's `chown` maps to subordinate UIDs
+  on the host; use rootful Podman or adjust PUID/PGID and file ownership yourself.
+- VPN/gluetun and automatic LRU eviction are not implemented yet.
 
-- [Prowlarr (Indexers)](http://localhost:9696/)
-- [qBittorrent (Download client)](http://localhost:8080/)
+## Quick start
 
-### Default Credentials
-- Username: `hey`
-- Password: `lemmein`
+```bash
+cp .env.example .env
+# edit .env: PUID/PGID, passwords, and your reverse-proxy URLs (see below)
+docker compose up -d --build
+docker compose run --rm provision verify
+```
 
-**Note**: It is highly recommended to change the default credentials after the initial setup for security purposes.
+The `seed` and `provision` containers are one-shots: `seed` prepares runtime
+directories, qBittorrent credentials, and the pinned Jellyfin Enhanced plugin;
+`provision` waits for the apps to become healthy, then applies the API wiring.
+First boot takes a couple of minutes (image pulls, JE download, Prowlarr tests).
+Re-run `docker compose up -d --build` or `docker compose run --rm provision apply`
+after changing config.
 
-## Prerequisites
-- ### Docker
-    - Must be ran with the WSL 2 backend if on Windows. Please refer to: [Docker WSL 2](https://docs.docker.com/desktop/features/wsl/).
-    - Check `Enable host networking` under `Settings > Resources > Network`.
+## Endpoints
 
-## Installation
-1. Clone this repository:
-    ```bash
-    $ git clone https://github.com/your-repo/netflix-at-home.git
-    $ cd netflix-at-home
-    ```
-2. Run the Docker containers:
-    ```bash
-    $ docker-compose up -d --remove-orphans
-    ```
-3. Download and install a [Jellyfin client](https://jellyfin.org/downloads/).
-4. Add the media server running at `localhost:8096` to the client.
-   
+Public browser URLs (use the `.env` values / reverse proxy below):
+
+| Service | URL |
+| --- | --- |
+| Jellyfin | `WATCH_URL` (default `http://localhost:8096`) |
+| Seerr requests | `REQUESTS_URL` (default `http://localhost:5055`) |
+
+Admin UIs bind to `ADMIN_BIND_ADDR` (default `127.0.0.1`):
+
+| Service | Port |
+| --- | --- |
+| qBittorrent | `QBIT_WEBUI_PORT` (default 8080, host network) |
+| Radarr | 7878 |
+| Sonarr | 8989 |
+| Prowlarr | 9696 |
+| Bazarr | 6767 |
+
+First-boot credentials come from `.env` (`JELLYFIN_ADMIN_USER` /
+`JELLYFIN_ADMIN_PASSWORD`, `QBIT_USERNAME` / `QBIT_PASSWORD`). Change the
+defaults before exposing anything.
+
+## Remote access (existing reverse proxy)
+
+Only Jellyfin and Seerr are meant to be public; keep admin services off the
+public proxy. The stack does not include its own proxy. Add two routes pointing
+at the host:
+
+- `watch.<domain>` → `http://127.0.0.1:8096` (Jellyfin; websocket upgrade and
+  `X-Forwarded-For/Proto` headers required)
+- `requests.<domain>` → `http://127.0.0.1:5055` (Seerr)
+
+Set `WATCH_URL=https://watch.<domain>` and `REQUESTS_URL=https://requests.<domain>`
+in `.env`, and set `PUBLIC_MODE=true`. Provisioning refuses default passwords in
+public mode. `PUBLIC_BIND_ADDR` defaults to `0.0.0.0`; set it to `127.0.0.1` if
+your proxy runs on the same host.
+
+## Family onboarding
+
+1. After the first apply, open Jellyfin and create one account per household
+   member (Dashboard → Users). They sign in to Seerr with the same Jellyfin
+   credentials.
+2. In Jellyfin, requests are also available from search/detail pages and the
+   **Requests** tab (Jellyfin Enhanced, auto-enabled by provisioning). Seerr
+   remains available as fallback.
+3. Seerr auto-approves requests by default (`auto_approve = true` in
+   `stack/desired.toml`); Radarr/Sonarr pick the best available release and
+   Jellyfin shows the item when imported. Request/download progress appears in
+   Seerr and in the JE Requests tab.
+
 ## Configuration
 
-- ### Bazarr
-    1. Create a free account at [OpenSubtitles.com](https://www.opensubtitles.com/).
-    2. Navigate to [http://localhost:6767/settings/providers/](http://localhost:6767/settings/providers/).
-    3. Add the provider `OpenSubtitles.com` and enter the credentials of your account.
+- **`.env`** — deployment only: PUID/PGID, TZ, bind addresses, host ports,
+  public URLs, admin/qBittorrent credentials, optional fixed `SEERR_API_KEY`,
+  `PUBLIC_MODE`.
+- **`stack/desired.toml`** — non-secret behaviour:
+  - locale/metadata country and subtitle languages
+  - Jellyfin server/library settings and Jellyfin Enhanced pin + toggles
+  - qBittorrent save/temp paths, seed ratio/action (`1.2` + stop, matching old
+    config, or `-1` for no limit, `0` to stop immediately), `*.lnk` block,
+    categories
+  - Radarr/Sonarr root folders, download-client remove-completed/failed flags,
+    and quality profile name
+  - Prowlarr app sync and indexers (YAML `id` or native schema `name`; `solver =
+    true` tags Cloudflare-protected indexers for FlareSolverr)
+  - Seerr title, auto-approve, 4K/advanced-request toggles
 
-- ### Jellyfin
-    - (Optional) Configure serverside hardware acceleration under `Dashboard > Playback > Transcoding` thorugh a browser. This will allow all video formats to be viewed in the browser.
-        - [Linux host with AMD GPU](https://jellyfin.org/docs/general/administration/hardware-acceleration/amd#configure-with-linux-virtualization/).
-        - [Linux host with Nvidia GPU](https://jellyfin.org/docs/general/administration/hardware-acceleration/nvidia#configure-with-linux-virtualization/).
-        - [Windows host with AMD GPU](https://jellyfin.org/docs/general/administration/hardware-acceleration/amd#configure-on-windows-host/).
-        - [Windows host with Nvidia GPU](https://jellyfin.org/docs/general/administration/hardware-acceleration/nvidia/#configure-with-linux-virtualization/).
-        - [Other](https://jellyfin.org/docs/general/administration/hardware-acceleration/)
+Quality: provisioning creates a custom **`HD+`** profile (all 1080p + 2160p
+qualities, upgrades enabled) ported from the old setup and selects it in Seerr.
+Stock `Ultra-HD`/`HD-1080p` profiles are single-tier.
+
+Jellyfin hardware acceleration is `none` by default: let clients direct-play 4K
+(a GTX 1070 lacks 10-bit HEVC NVENC; client decode is preferable). Enable
+NVENC/VAAPI later if you need transcoding for non-4K-capable clients.
+
+## Subtitles
+
+Bazarr is wired to Radarr/Sonarr with an **EN and SV** profile, but subtitle
+providers need your own account. Add e.g. `OpenSubtitles.com` in Bazarr →
+Settings → Providers and enable it.
+
+## Indexers
+
+Provisioning seeds the indexers in `stack/desired.toml` (The Pirate Bay, 1337x,
+EZTV, KickassTorrents, LimeTorrents, TorrentDownloads, Internet Archive, Knaben,
+RuTracker.org) and configures a FlareSolverr indexer proxy with tag `solver` for
+Cloudflare-protected ones. Seeding is **best effort**: failed/slow indexer tests
+log a warning and never abort the stack. RuTracker is semi-private and needs
+credentials; Cloudflare-protected sites may still fail through the solver.
+Indexers you add manually in Prowlarr are left untouched on re-apply.
+
+## Updates and backups
+
+- Edit the pinned image tags in `compose.yaml` / JE pin in `stack/desired.toml`.
+- Run `docker compose pull && docker compose up -d --build`, then
+  `docker compose run --rm provision verify`.
+- Back up `config/` and `stack/desired.toml`; runtime databases are app-managed
+  and not in git.
+
+## Development
+
+Provisioner code is Python 3.13 managed with `uv` (in `stack/provision`):
+
+```bash
+cd stack/provision
+uv run pytest
+```
+
+Compose validation: `docker compose config -q` (and `podman compose config -q`).
