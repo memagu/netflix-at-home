@@ -10,16 +10,18 @@ from .config import ARR, BAZARR, JELLYFIN, PROWLARR, SEERR, Env
 from .services import arr, bazarr, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
 
 
-def wait_for(url: str, ready=(200,), timeout: float = 150) -> None:
+def wait_for(url: str, ready=(200,), timeout: float = 150, validate=None) -> None:
     deadline = time.monotonic() + timeout
     last = "no response"
     while time.monotonic() < deadline:
         try:
             response = requests.get(url, timeout=5)
             if response.status_code in ready:
+                if validate is not None:
+                    validate(response)
                 return
             last = f"HTTP {response.status_code}"
-        except requests.RequestException as exc:
+        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
             last = str(exc)
         time.sleep(1)
     raise RuntimeError(f"timed out waiting for {url}: {last}")
@@ -27,7 +29,10 @@ def wait_for(url: str, ready=(200,), timeout: float = 150) -> None:
 
 def apply(desired: dict, env: Env) -> None:
     # Jellyfin setup runs first so nobody races the web setup wizard.
-    wait_for(f"{JELLYFIN.root_url}/System/Info", ready=(200, 401))
+    wait_for(
+        f"{JELLYFIN.root_url}/System/Info/Public",
+        validate=lambda response: response.json()["StartupWizardCompleted"],
+    )
     jellyfin_info = jellyfin.apply(desired, env)
     print("applied Jellyfin")
 

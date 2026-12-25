@@ -2,7 +2,7 @@ import json
 
 import pytest
 import requests
-
+from provision import apply as provision_apply
 from provision.services import bazarr, jellyfin, prowlarr, seerr, servarr
 
 
@@ -284,3 +284,17 @@ def test_create_indexer_warns_after_retry(monkeypatch, capsys):
     monkeypatch.setattr(prowlarr.time, "sleep", lambda _: None)
     assert not prowlarr._create_indexer({"name": "Slow", "definitionName": "slow"}, 1, [], {})
     assert "warning: indexer Slow not added" in capsys.readouterr().out
+
+
+def test_wait_for_retries_until_json_is_ready(monkeypatch):
+    class Empty(Response):
+        def json(self):
+            raise ValueError("empty body")
+
+    responses = iter([Empty(), Response({"ok": True})])
+    monkeypatch.setattr(provision_apply.requests, "get", lambda *a, **k: next(responses))
+    monkeypatch.setattr(provision_apply.time, "sleep", lambda _: None)
+
+    provision_apply.wait_for(
+        "http://jellyfin/System/Info/Public", validate=lambda r: r.json()["ok"]
+    )
