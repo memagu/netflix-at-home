@@ -1,20 +1,40 @@
 name: netflix-at-home
 
+x-app-env: &app-env
+  PUID: ${PUID:?}
+  PGID: ${PGID:?}
+  TZ: ${TZ:?}
+
+x-internal-ports:
+  jellyfin: &jellyfin_internal_port "8096"
+  seerr: &seerr_internal_port "5055"
+  prowlarr: &prowlarr_internal_port "9696"
+  radarr: &radarr_internal_port "7878"
+  sonarr: &sonarr_internal_port "8989"
+  bazarr: &bazarr_internal_port "6767"
+  flaresolverr: &flaresolverr_internal_port "8191"
+
 x-provision-env: &provision-env
-  PUID: ${PUID:-1000}
-  PGID: ${PGID:-1000}
-  NAH_ADMIN_USER: ${NAH_ADMIN_USER:-admin}
-  NAH_ADMIN_PASSWORD: ${NAH_ADMIN_PASSWORD:-change-this-password}
-  NAH_ADMIN_BIND_ADDR: ${NAH_ADMIN_BIND_ADDR:-127.0.0.1}
-  NAH_QBIT_WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:-8080}
-  NAH_RADARR_PORT: ${NAH_RADARR_PORT:-7878}
-  NAH_SONARR_PORT: ${NAH_SONARR_PORT:-8989}
-  NAH_BAZARR_PORT: ${NAH_BAZARR_PORT:-6767}
-  NAH_ADMIN_URL_BASE: ${NAH_ADMIN_URL_BASE:-http://localhost}
-  NAH_WATCH_URL: ${NAH_WATCH_URL:-http://localhost:8096}
-  NAH_REQUESTS_URL: ${NAH_REQUESTS_URL:-http://localhost:5055}
-  NAH_PUBLIC_MODE: ${NAH_PUBLIC_MODE:-false}
-  NAH_ADMIN_LOCAL_BYPASS: ${NAH_ADMIN_LOCAL_BYPASS:-false}
+  <<: *app-env
+  NAH_ADMIN_USER: ${NAH_ADMIN_USER:?}
+  NAH_ADMIN_PASSWORD: ${NAH_ADMIN_PASSWORD:?}
+  NAH_ADMIN_BIND_ADDR: ${NAH_ADMIN_BIND_ADDR:?}
+  NAH_QBIT_WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:?}
+  NAH_RADARR_PORT: ${NAH_RADARR_PORT:?}
+  NAH_SONARR_PORT: ${NAH_SONARR_PORT:?}
+  NAH_BAZARR_PORT: ${NAH_BAZARR_PORT:?}
+  NAH_ADMIN_URL_BASE: ${NAH_ADMIN_URL_BASE:?}
+  NAH_WATCH_URL: ${NAH_WATCH_URL:?}
+  NAH_REQUESTS_URL: ${NAH_REQUESTS_URL:?}
+  NAH_PUBLIC_MODE: ${NAH_PUBLIC_MODE:?}
+  NAH_ADMIN_LOCAL_BYPASS: ${NAH_ADMIN_LOCAL_BYPASS:?}
+  NAH_JELLYFIN_INTERNAL_PORT: *jellyfin_internal_port
+  NAH_SEERR_INTERNAL_PORT: *seerr_internal_port
+  NAH_RADARR_INTERNAL_PORT: *radarr_internal_port
+  NAH_SONARR_INTERNAL_PORT: *sonarr_internal_port
+  NAH_PROWLARR_INTERNAL_PORT: *prowlarr_internal_port
+  NAH_BAZARR_INTERNAL_PORT: *bazarr_internal_port
+  NAH_FLARESOLVERR_INTERNAL_PORT: *flaresolverr_internal_port
 
 services:
   # One-shot pre-start: runtime dirs/ownership, qBittorrent credentials, pinned JE plugin.
@@ -34,7 +54,7 @@ services:
   provisioner:
     build: ./provisioner
     command: ["apply"]
-    user: "${PUID:-1000}:${PGID:-1000}"
+    user: "${PUID:?}:${PGID:?}"
     environment:
       <<: *provision-env
     volumes:
@@ -57,17 +77,15 @@ services:
       seed:
         condition: service_completed_successfully
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
-      TZ: ${TZ:-Europe/Stockholm}
-      WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:-8080}
-      TORRENTING_PORT: ${NAH_QBIT_TORRENT_PORT:-6881}
+      <<: *app-env
+      WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:?}
+      TORRENTING_PORT: ${NAH_QBIT_TORRENT_PORT:?}
     volumes:
       - ./data/config/qbittorrent:/config
       - ./data/downloads:/downloads
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${NAH_QBIT_WEBUI_PORT:-8080}/ >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$$WEBUI_PORT/ >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -79,16 +97,17 @@ services:
       seed:
         condition: service_completed_successfully
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
-      TZ: ${TZ:-Europe/Stockholm}
+      <<: *app-env
+      NAH_INTERNAL_PORT: *prowlarr_internal_port
     volumes:
       - ./data/config/prowlarr:/config
     ports:
-      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_PROWLARR_PORT:-9696}:9696"
+      - target: *prowlarr_internal_port
+        published: "${NAH_PROWLARR_PORT:?}"
+        host_ip: "${NAH_ADMIN_BIND_ADDR:?}"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9696/ping >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$$NAH_INTERNAL_PORT/ping >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -100,20 +119,21 @@ services:
       seed:
         condition: service_completed_successfully
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
-      TZ: ${TZ:-Europe/Stockholm}
+      <<: *app-env
+      NAH_INTERNAL_PORT: *radarr_internal_port
     volumes:
       - ./data/config/radarr:/config
       - ./data/media/movies:/movies
       - ./data/downloads:/downloads
     ports:
-      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_RADARR_PORT:-7878}:7878"
+      - target: *radarr_internal_port
+        published: "${NAH_RADARR_PORT:?}"
+        host_ip: "${NAH_ADMIN_BIND_ADDR:?}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:7878/ping >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$$NAH_INTERNAL_PORT/ping >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -125,20 +145,21 @@ services:
       seed:
         condition: service_completed_successfully
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
-      TZ: ${TZ:-Europe/Stockholm}
+      <<: *app-env
+      NAH_INTERNAL_PORT: *sonarr_internal_port
     volumes:
       - ./data/config/sonarr:/config
       - ./data/media/shows:/shows
       - ./data/downloads:/downloads
     ports:
-      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_SONARR_PORT:-8989}:8989"
+      - target: *sonarr_internal_port
+        published: "${NAH_SONARR_PORT:?}"
+        host_ip: "${NAH_ADMIN_BIND_ADDR:?}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8989/ping >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$$NAH_INTERNAL_PORT/ping >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -150,18 +171,19 @@ services:
       seed:
         condition: service_completed_successfully
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
-      TZ: ${TZ:-Europe/Stockholm}
+      <<: *app-env
+      NAH_INTERNAL_PORT: *bazarr_internal_port
     volumes:
       - ./data/config/bazarr:/config
       - ./data/media/movies:/movies
       - ./data/media/shows:/shows
     ports:
-      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_BAZARR_PORT:-6767}:6767"
+      - target: *bazarr_internal_port
+        published: "${NAH_BAZARR_PORT:?}"
+        host_ip: "${NAH_ADMIN_BIND_ADDR:?}"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:6767/api/system/ping >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$$NAH_INTERNAL_PORT/api/system/ping >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -173,18 +195,19 @@ services:
       seed:
         condition: service_completed_successfully
     environment:
-      PUID: ${PUID:-1000}
-      PGID: ${PGID:-1000}
-      TZ: ${TZ:-Europe/Stockholm}
-      JELLYFIN_PublishedServerUrl: ${NAH_WATCH_URL:-http://localhost:8096}
+      <<: *app-env
+      JELLYFIN_PublishedServerUrl: ${NAH_WATCH_URL:?}
+      NAH_INTERNAL_PORT: *jellyfin_internal_port
     volumes:
       - ./data/config/jellyfin:/config
       - ./data/media:/media
     ports:
-      - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_JELLYFIN_PORT:-8096}:8096"
+      - target: *jellyfin_internal_port
+        published: "${NAH_JELLYFIN_PORT:?}"
+        host_ip: "${NAH_PUBLIC_BIND_ADDR:?}"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8096/health >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$$NAH_INTERNAL_PORT/health >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -196,21 +219,23 @@ services:
       seed:
         condition: service_completed_successfully
     init: true
-    user: "${PUID:-1000}:${PGID:-1000}"
+    user: "${PUID:?}:${PGID:?}"
     environment:
-      TZ: ${TZ:-Europe/Stockholm}
-      PORT: 5055
+      TZ: ${TZ:?}
+      PORT: *seerr_internal_port
     volumes:
       - ./data/config/seerr:/app/config
     ports:
-      - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_SEERR_PORT:-5055}:5055"
+      - target: *seerr_internal_port
+        published: "${NAH_SEERR_PORT:?}"
+        host_ip: "${NAH_PUBLIC_BIND_ADDR:?}"
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:5055/api/v1/settings/public || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:$$PORT/api/v1/settings/public || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -219,6 +244,6 @@ services:
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
     environment:
-      TZ: ${TZ:-Europe/Stockholm}
+      TZ: ${TZ:?}
       LOG_LEVEL: info
     restart: unless-stopped

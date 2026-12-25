@@ -7,7 +7,7 @@ import json
 import requests
 import yaml
 
-from ..config import ARR, BAZARR, CONFIG_DIR, Env, read_api_key
+from ..config import CONFIG_DIR, Env, read_api_key
 
 
 def api_headers() -> dict[str, str]:
@@ -15,9 +15,9 @@ def api_headers() -> dict[str, str]:
     return {"X-API-Key": config["auth"]["apikey"]}
 
 
-def login_works(username: str, password: str) -> bool:
+def login_works(env: Env, username: str, password: str) -> bool:
     response = requests.post(
-        f"{BAZARR.api_url}/system/account",
+        f"{env.services.bazarr.api_url}/system/account",
         data={"action": "login", "username": username, "password": password},
         timeout=15,
     )
@@ -59,9 +59,9 @@ def _profile_matches(profile: dict, languages: list[str]) -> bool:
     return profile.get("name") == expected["name"] and actual_items == expected["items"]
 
 
-def connection_form(settings: dict, arr_info: dict) -> dict:
+def connection_form(settings: dict, arr_info: dict, env: Env) -> dict:
     form = {}
-    for service in ARR:
+    for service in env.services.arr:
         section = settings[service.name]
         wanted = {
             "ip": service.host,
@@ -83,10 +83,12 @@ def connection_form(settings: dict, arr_info: dict) -> dict:
 
 def apply(desired: dict, env: Env, arr_info: dict) -> None:
     headers = api_headers()
-    settings = requests.get(f"{BAZARR.api_url}/system/settings", headers=headers, timeout=15).json()
-    form = connection_form(settings, arr_info)
+    settings = requests.get(
+        f"{env.services.bazarr.api_url}/system/settings", headers=headers, timeout=15
+    ).json()
+    form = connection_form(settings, arr_info, env)
 
-    if not login_works(env.admin_user, env.admin_password):
+    if not login_works(env, env.admin_user, env.admin_password):
         form.update(
             {
                 "settings-auth-type": "form",
@@ -99,7 +101,7 @@ def apply(desired: dict, env: Env, arr_info: dict) -> None:
     enabled = {
         item["code2"]
         for item in requests.get(
-            f"{BAZARR.api_url}/system/languages", headers=headers, timeout=15
+            f"{env.services.bazarr.api_url}/system/languages", headers=headers, timeout=15
         ).json()
         if item["enabled"]
     }
@@ -107,7 +109,7 @@ def apply(desired: dict, env: Env, arr_info: dict) -> None:
         form["languages-enabled"] = languages
 
     profiles = requests.get(
-        f"{BAZARR.api_url}/system/languages/profiles", headers=headers, timeout=15
+        f"{env.services.bazarr.api_url}/system/languages/profiles", headers=headers, timeout=15
     ).json()
     profile = next((p for p in profiles if p["name"] == profile_name(languages)), None)
     if profile is None:
@@ -138,34 +140,36 @@ def apply(desired: dict, env: Env, arr_info: dict) -> None:
 
     if form:
         requests.post(
-            f"{BAZARR.api_url}/system/settings", headers=headers, data=form, timeout=15
+            f"{env.services.bazarr.api_url}/system/settings", headers=headers, data=form, timeout=15
         ).raise_for_status()
 
 
 def verify(desired: dict, env: Env) -> list[str]:
     failures = []
     headers = api_headers()
-    settings = requests.get(f"{BAZARR.api_url}/system/settings", headers=headers, timeout=15).json()
-    arr_info = {service.name: {"key": read_api_key(service.name)} for service in ARR}
-    if connection_form(settings, arr_info):
+    settings = requests.get(
+        f"{env.services.bazarr.api_url}/system/settings", headers=headers, timeout=15
+    ).json()
+    arr_info = {service.name: {"key": read_api_key(service.name)} for service in env.services.arr}
+    if connection_form(settings, arr_info, env):
         failures.append("bazarr: Sonarr/Radarr connection settings differ from desired state")
     if settings["auth"].get("type") != "form" or settings["auth"].get("username") != env.admin_user:
         failures.append("bazarr: UI auth is not configured with the shared admin account")
-    elif not login_works(env.admin_user, env.admin_password):
+    elif not login_works(env, env.admin_user, env.admin_password):
         failures.append("bazarr: UI login with NAH_ADMIN credentials failed")
 
     languages = desired["locale"]["subtitle_languages"]
     enabled = {
         item["code2"]
         for item in requests.get(
-            f"{BAZARR.api_url}/system/languages", headers=headers, timeout=15
+            f"{env.services.bazarr.api_url}/system/languages", headers=headers, timeout=15
         ).json()
         if item["enabled"]
     }
     if set(languages) != enabled:
         failures.append("bazarr: enabled subtitle languages differ from desired state")
     profiles = requests.get(
-        f"{BAZARR.api_url}/system/languages/profiles", headers=headers, timeout=15
+        f"{env.services.bazarr.api_url}/system/languages/profiles", headers=headers, timeout=15
     ).json()
     profile = next((p for p in profiles if p["name"] == profile_name(languages)), None)
     general = settings["general"]

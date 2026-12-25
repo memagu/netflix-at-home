@@ -6,7 +6,7 @@ import copy
 
 import requests
 
-from ..config import ARR, Env, Service
+from ..config import Env, Service
 from .qbittorrent import QBT_HOST
 from .servarr import api_headers, ensure_web_auth, field_values, web_auth_problems
 
@@ -163,7 +163,7 @@ def _apply_arr(desired: dict, env: Env, service: Service) -> dict:
 
 
 def apply(desired: dict, env: Env) -> dict:
-    return {service.name: _apply_arr(desired, env, service) for service in ARR}
+    return {service.name: _apply_arr(desired, env, service) for service in env.services.arr}
 
 
 def _verify_arr(desired: dict, env: Env, service: Service) -> list[str]:
@@ -217,6 +217,6 @@ def _verify_arr(desired: dict, env: Env, service: Service) -> list[str]:
 
 def verify(desired: dict, env: Env) -> list[str]:
     failures = []
-    for service in ARR:
+    for service in env.services.arr:
         failures.extend(_verify_arr(desired, env, service))
     return failures

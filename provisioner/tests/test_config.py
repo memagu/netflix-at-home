@@ -44,20 +44,27 @@ ENV_KEYS = {
     "NAH_ADMIN_USER": "u",
     "NAH_ADMIN_PASSWORD": "long-enough-password",
     "NAH_ADMIN_BIND_ADDR": "127.0.0.1",
-    "NAH_QBIT_WEBUI_PORT": "8080",
-    "NAH_RADARR_PORT": "7878",
-    "NAH_SONARR_PORT": "8989",
-    "NAH_BAZARR_PORT": "6767",
-    "NAH_ADMIN_URL_BASE": "http://localhost",
-    "NAH_WATCH_URL": "http://watch",
-    "NAH_REQUESTS_URL": "http://requests",
+    "NAH_QBIT_WEBUI_PORT": "19180",
+    "NAH_RADARR_PORT": "17101",
+    "NAH_SONARR_PORT": "17102",
+    "NAH_BAZARR_PORT": "17103",
+    "NAH_ADMIN_URL_BASE": "http://admin.test",
+    "NAH_WATCH_URL": "http://watch.test:17205",
+    "NAH_REQUESTS_URL": "http://requests.test:17206",
+    "NAH_PUBLIC_MODE": "false",
+    "NAH_ADMIN_LOCAL_BYPASS": "false",
+    "NAH_JELLYFIN_INTERNAL_PORT": "17205",
+    "NAH_SEERR_INTERNAL_PORT": "17206",
+    "NAH_RADARR_INTERNAL_PORT": "17201",
+    "NAH_SONARR_INTERNAL_PORT": "17202",
+    "NAH_PROWLARR_INTERNAL_PORT": "17203",
+    "NAH_BAZARR_INTERNAL_PORT": "17204",
+    "NAH_FLARESOLVERR_INTERNAL_PORT": "17207",
 }
 
 
 @pytest.fixture
 def env(monkeypatch):
-    for key in ("NAH_PUBLIC_MODE", "NAH_ADMIN_LOCAL_BYPASS"):
-        monkeypatch.delenv(key, raising=False)
     for key, value in ENV_KEYS.items():
         monkeypatch.setenv(key, value)
 
@@ -90,8 +97,11 @@ def test_je_requires_pin_fields(tmp_path):
 def test_load_env(env):
     loaded = load_env()
     assert loaded.admin_user == "u"
-    assert loaded.qbit_webui_port == 8080
+    assert loaded.qbit_webui_port == 19180
+    assert loaded.watch_url == "http://watch.test:17205"
     assert loaded.admin_bind_addr == "127.0.0.1"
+    assert loaded.services.radarr.root_url == "http://radarr:17201"
+    assert loaded.services.flaresolverr.root_url == "http://flaresolverr:17207"
     assert not loaded.public_mode
     assert not loaded.admin_local_bypass
 
@@ -99,6 +109,13 @@ def test_load_env(env):
 def test_load_env_missing(monkeypatch):
     for key in ENV_KEYS:
         monkeypatch.delenv(key, raising=False)
+    with pytest.raises(ConfigError):
+        load_env()
+
+
+@pytest.mark.parametrize("key", ("NAH_RADARR_INTERNAL_PORT", "NAH_WATCH_URL"))
+def test_load_env_requires_key(env, monkeypatch, key):
+    monkeypatch.delenv(key)
     with pytest.raises(ConfigError):
         load_env()
 

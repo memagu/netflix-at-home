@@ -6,7 +6,7 @@ import time
 
 import requests
 
-from .config import ARR, BAZARR, JELLYFIN, PROWLARR, SEERR, Env
+from .config import Env
 from .services import arr, bazarr, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
 
 
@@ -28,9 +28,10 @@ def wait_for(url: str, ready=(200,), timeout: float = 150, validate=None) -> Non
 
 
 def apply(desired: dict, env: Env) -> None:
+    services = env.services
     # Jellyfin setup runs first so nobody races the web setup wizard.
     wait_for(
-        f"{JELLYFIN.root_url}/System/Info/Public",
+        f"{services.jellyfin.root_url}/System/Info/Public",
         validate=lambda response: response.json()["StartupWizardCompleted"],
     )
     jellyfin_info = jellyfin.apply(desired, env)
@@ -40,22 +41,22 @@ def apply(desired: dict, env: Env) -> None:
     qbittorrent.apply(desired, env)
     print("applied qBittorrent")
 
-    for service in ARR:
+    for service in services.arr:
         wait_for(f"{service.root_url}/ping")
     arr_info = arr.apply(desired, env)
     print("applied Radarr/Sonarr")
 
-    wait_for(f"{SEERR.api_url}/settings/public")
+    wait_for(f"{services.seerr.api_url}/settings/public")
     seerr_key = seerr.apply(desired, env, arr_info)
     print("applied Seerr")
 
     jellyfin_enhanced.apply(desired, env, jellyfin_info, arr_info, seerr_key)
     print("applied Jellyfin Enhanced")
 
-    wait_for(f"{BAZARR.api_url}/system/ping")
+    wait_for(f"{services.bazarr.api_url}/system/ping")
     bazarr.apply(desired, env, arr_info)
     print("applied Bazarr")
 
-    wait_for(f"{PROWLARR.root_url}/ping")
+    wait_for(f"{services.prowlarr.root_url}/ping")
     prowlarr.apply(desired, env, arr_info)
     print("applied Prowlarr")

@@ -33,8 +33,8 @@ def test_bazarr_first_run_configures_defaults_auth_and_connections(monkeypatch, 
             "serie_default_enabled": False,
             "movie_default_enabled": False,
         },
-        "sonarr": {"ip": "127.0.0.1", "port": 8989, "apikey": ""},
-        "radarr": {"ip": "127.0.0.1", "port": 7878, "apikey": ""},
+        "sonarr": {"ip": "127.0.0.1", "port": 1111, "apikey": ""},
+        "radarr": {"ip": "127.0.0.1", "port": 2222, "apikey": ""},
         "auth": {"type": None, "username": ""},
     }
     posted = {}
@@ -71,11 +71,11 @@ def test_bazarr_first_run_configures_defaults_auth_and_connections(monkeypatch, 
     assert posted["settings-general-use_sonarr"] == "true"
     assert posted["settings-general-use_radarr"] == "true"
     assert posted["settings-sonarr-ip"] == "sonarr"
-    assert posted["settings-sonarr-port"] == "8989"
+    assert posted["settings-sonarr-port"] == "17202"
     assert posted["settings-sonarr-apikey"] == "sk"
     assert posted["settings-sonarr-ssl"] == "false"
     assert posted["settings-radarr-ip"] == "radarr"
-    assert posted["settings-radarr-port"] == "7878"
+    assert posted["settings-radarr-port"] == "17201"
     assert posted["settings-radarr-apikey"] == "rk"
     profiles = json.loads(posted["languages-profiles"])
     assert len(profiles) == 1
@@ -150,14 +150,16 @@ def test_seerr_recovers_after_partial_setup_without_re_auth(monkeypatch, tmp_pat
     main = next(body for url, body in posts if url.endswith("/settings/main"))
     assert main["defaultPermissions"] == 160
     radarr = next(body for url, body in posts if url.endswith("/settings/radarr"))
-    assert (radarr["hostname"], radarr["port"], radarr["apiKey"]) == ("radarr", 7878, "rk")
+    assert (radarr["hostname"], radarr["port"], radarr["apiKey"]) == ("radarr", 17201, "rk")
     assert radarr["activeProfileName"] == "HD+"
     sonarr = next(body for url, body in posts if url.endswith("/settings/sonarr"))
-    assert (sonarr["hostname"], sonarr["port"], sonarr["apiKey"]) == ("sonarr", 8989, "sk")
+    assert (sonarr["hostname"], sonarr["port"], sonarr["apiKey"]) == ("sonarr", 17202, "sk")
     assert sonarr["activeDirectory"] == "/shows"
 
 
-def test_prowlarr_indexer_timeout_treats_server_created_entry_as_success(monkeypatch, capsys):
+def test_prowlarr_indexer_timeout_treats_server_created_entry_as_success(
+    monkeypatch, capsys, make_env
+):
     indexer_calls = []
 
     def fake_get(url, **kwargs):
@@ -176,7 +178,7 @@ def test_prowlarr_indexer_timeout_treats_server_created_entry_as_success(monkeyp
     monkeypatch.setattr(prowlarr.requests, "get", fake_get)
     monkeypatch.setattr(prowlarr.requests, "post", fake_post)
     desired = {"prowlarr": {"indexers": [{"id": "1337x", "solver": True}]}}
-    prowlarr._ensure_indexers(desired, {}, 1)
+    prowlarr._ensure_indexers(desired, make_env(), {}, 1)
     assert "warning" not in capsys.readouterr().out
 
 
@@ -195,11 +197,12 @@ def test_servarr_reconciles_credentials_when_login_fails(monkeypatch, make_env):
         "put",
         lambda url, headers=None, json=None, **kwargs: puts.append(json) or Response({}),
     )
+    env = make_env(admin_local_bypass=True)
     servarr.ensure_web_auth(
-        "http://radarr:7878/api/v3",
-        "http://radarr:7878",
+        env.services.radarr.api_url,
+        env.services.radarr.root_url,
         "radarr",
-        make_env(admin_local_bypass=True),
+        env,
     )
     assert len(puts) == 1
     assert puts[0]["username"] == "admin"
@@ -237,21 +240,22 @@ def test_jellyfin_wizard_reports_existing_different_admin(make_env):
 
 
 def test_prowlarr_verify_reports_missing_indexer(monkeypatch, make_env):
-    from provisioner.config import ARR
     from provisioner.services.prowlarr import _application_payload
 
     monkeypatch.setattr(prowlarr, "web_auth_problems", lambda *args: [])
     monkeypatch.setattr(prowlarr, "api_headers", lambda app: {})
     monkeypatch.setattr(prowlarr, "read_api_key", lambda app: "k")
-    schemas = [{"implementation": s.name.capitalize(), "fields": []} for s in ARR]
+    env = make_env()
+    schemas = [{"implementation": s.name.capitalize(), "fields": []} for s in env.services.arr]
     apps = [
         _application_payload(
+            env,
             service,
             next(s for s in schemas if s["implementation"] == service.name.capitalize()),
             {service.name: {"key": "k"}},
             "fullSync",
         )
-        for service in ARR
+        for service in env.services.arr
     ]
 
     def fake_get(url, **kwargs):
@@ -270,11 +274,11 @@ def test_prowlarr_verify_reports_missing_indexer(monkeypatch, make_env):
         "prowlarr": {"sync_level": "fullSync", "indexers": [{"id": "1337x"}]},
         "solver": {"enabled": False},
     }
-    warnings = prowlarr.indexer_warnings(desired, make_env())
+    warnings = prowlarr.indexer_warnings(desired, env)
     assert any("indexer 1337x missing" in warning for warning in warnings)
 
 
-def test_create_indexer_warns_after_retry(monkeypatch, capsys):
+def test_create_indexer_warns_after_retry(monkeypatch, capsys, make_env):
     monkeypatch.setattr(
         prowlarr.requests,
         "post",
@@ -282,7 +286,9 @@ def test_create_indexer_warns_after_retry(monkeypatch, capsys):
     )
     monkeypatch.setattr(prowlarr.requests, "get", lambda *args, **kwargs: Response([]))
     monkeypatch.setattr(prowlarr.time, "sleep", lambda _: None)
-    assert not prowlarr._create_indexer({"name": "Slow", "definitionName": "slow"}, 1, [], {})
+    assert not prowlarr._create_indexer(
+        make_env(), {"name": "Slow", "definitionName": "slow"}, 1, [], {}
+    )
     assert "warning: indexer Slow not added" in capsys.readouterr().out
 
 

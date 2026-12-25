@@ -1,4 +1,3 @@
-from provisioner.config import RADARR
 from provisioner.services import servarr
 from provisioner.services.arr import _ensure_download_client, download_client_config
 from provisioner.services.jellyfin_enhanced import link_mappings
@@ -49,12 +48,12 @@ def test_seerr_permissions_follow_auto_approve():
     assert desired_permissions({"seerr": {"auto_approve": False}}) == 32
 
 
-def test_seerr_server_payload():
+def test_seerr_server_payload(make_env):
     info = {"key": "k", "profile_id": 7, "profile_name": "HD+", "root": "/movies"}
-    payload = _server_payload(RADARR, info)
+    payload = _server_payload(make_env().services.radarr, info)
     assert payload["name"] == "Radarr"
     assert payload["hostname"] == "radarr"
-    assert payload["port"] == 7878
+    assert payload["port"] == 17201
     assert payload["apiKey"] == "k"
     assert payload["activeProfileName"] == "HD+"
     assert payload["syncEnabled"] is True
@@ -74,7 +73,7 @@ def test_web_auth_expected_fields(make_env):
 
 def test_je_link_mappings(make_env):
     env = make_env(watch_url="https://watch.example/", admin_url_base="http://homelab")
-    assert link_mappings(env)["Sonarr"] == "https://watch.example|http://homelab:8989"
+    assert link_mappings(env)["Sonarr"] == "https://watch.example|http://homelab:17102"
 
 
 def test_login_works_uses_login_cookie(monkeypatch):
@@ -94,9 +93,9 @@ def test_login_works_uses_login_cookie(monkeypatch):
             return R()
 
     monkeypatch.setattr(servarr.requests, "Session", lambda: Session(200))
-    assert servarr.login_works("http://radarr:7878", "u", "p")
+    assert servarr.login_works("http://radarr:17201", "u", "p")
     monkeypatch.setattr(servarr.requests, "Session", lambda: Session(302))
-    assert not servarr.login_works("http://radarr:7878", "u", "p")
+    assert not servarr.login_works("http://radarr:17201", "u", "p")
 
 
 def test_download_client_password_rotation_updates_existing(monkeypatch, make_env):
@@ -130,5 +129,5 @@ def test_download_client_password_rotation_updates_existing(monkeypatch, make_en
             puts.append((url, json)) or type("R", (), {"raise_for_status": lambda self: None})()
         ),
     )
-    _ensure_download_client("http://radarr:7878/api/v3", {}, wanted)
+    _ensure_download_client("http://radarr:17201/api/v3", {}, wanted)
     assert puts and puts[0][1]["fields"][1]["value"] == "new-password"

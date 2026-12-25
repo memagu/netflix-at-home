@@ -22,9 +22,12 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Service:
     name: str
-    host: str
     port: int
     api: str = ""
+
+    @property
+    def host(self) -> str:
+        return self.name
 
     @property
     def root_url(self) -> str:
@@ -35,14 +38,19 @@ class Service:
         return f"{self.root_url}/{self.api}" if self.api else self.root_url
 
 
-RADARR = Service("radarr", "radarr", 7878, "api/v3")
-SONARR = Service("sonarr", "sonarr", 8989, "api/v3")
-PROWLARR = Service("prowlarr", "prowlarr", 9696, "api/v1")
-BAZARR = Service("bazarr", "bazarr", 6767, "api")
-JELLYFIN = Service("jellyfin", "jellyfin", 8096)
-SEERR = Service("seerr", "seerr", 5055, "api/v1")
-FLARESOLVERR = Service("flaresolverr", "flaresolverr", 8191)
-ARR = (RADARR, SONARR)
+@dataclass(frozen=True)
+class Topology:
+    radarr: Service
+    sonarr: Service
+    prowlarr: Service
+    bazarr: Service
+    jellyfin: Service
+    seerr: Service
+    flaresolverr: Service
+
+    @property
+    def arr(self) -> tuple[Service, Service]:
+        return self.radarr, self.sonarr
 
 
 @dataclass(frozen=True)
@@ -61,6 +69,7 @@ class Env:
     requests_url: str
     public_mode: bool
     admin_local_bypass: bool
+    services: Topology
 
 
 def load_desired(path: str | Path) -> dict:
@@ -90,26 +99,46 @@ def load_desired(path: str | Path) -> dict:
     return desired
 
 
-def load_env() -> Env:
+def _required(name: str) -> str:
     try:
-        env = Env(
-            puid=int(os.environ["PUID"]),
-            pgid=int(os.environ["PGID"]),
-            admin_user=os.environ["NAH_ADMIN_USER"],
-            admin_password=os.environ["NAH_ADMIN_PASSWORD"],
-            admin_bind_addr=os.environ.get("NAH_ADMIN_BIND_ADDR", "127.0.0.1"),
-            qbit_webui_port=int(os.environ["NAH_QBIT_WEBUI_PORT"]),
-            radarr_port=int(os.environ["NAH_RADARR_PORT"]),
-            sonarr_port=int(os.environ["NAH_SONARR_PORT"]),
-            bazarr_port=int(os.environ["NAH_BAZARR_PORT"]),
-            admin_url_base=os.environ["NAH_ADMIN_URL_BASE"],
-            watch_url=os.environ["NAH_WATCH_URL"],
-            requests_url=os.environ["NAH_REQUESTS_URL"],
-            public_mode=_flag("NAH_PUBLIC_MODE"),
-            admin_local_bypass=_flag("NAH_ADMIN_LOCAL_BYPASS"),
-        )
-    except (KeyError, ValueError) as exc:
-        raise ConfigError(f"invalid environment: {exc}") from exc
+        return os.environ[name]
+    except KeyError as exc:
+        raise ConfigError(f"missing environment variable: {name}") from exc
+
+
+def _required_int(name: str) -> int:
+    try:
+        return int(_required(name))
+    except ValueError as exc:
+        raise ConfigError(f"invalid integer environment variable: {name}") from exc
+
+
+def load_env() -> Env:
+    env = Env(
+        puid=_required_int("PUID"),
+        pgid=_required_int("PGID"),
+        admin_user=_required("NAH_ADMIN_USER"),
+        admin_password=_required("NAH_ADMIN_PASSWORD"),
+        admin_bind_addr=_required("NAH_ADMIN_BIND_ADDR"),
+        qbit_webui_port=_required_int("NAH_QBIT_WEBUI_PORT"),
+        radarr_port=_required_int("NAH_RADARR_PORT"),
+        sonarr_port=_required_int("NAH_SONARR_PORT"),
+        bazarr_port=_required_int("NAH_BAZARR_PORT"),
+        admin_url_base=_required("NAH_ADMIN_URL_BASE"),
+        watch_url=_required("NAH_WATCH_URL"),
+        requests_url=_required("NAH_REQUESTS_URL"),
+        public_mode=_flag(_required("NAH_PUBLIC_MODE")),
+        admin_local_bypass=_flag(_required("NAH_ADMIN_LOCAL_BYPASS")),
+        services=Topology(
+            radarr=Service("radarr", _required_int("NAH_RADARR_INTERNAL_PORT"), "api/v3"),
+            sonarr=Service("sonarr", _required_int("NAH_SONARR_INTERNAL_PORT"), "api/v3"),
+            prowlarr=Service("prowlarr", _required_int("NAH_PROWLARR_INTERNAL_PORT"), "api/v1"),
+            bazarr=Service("bazarr", _required_int("NAH_BAZARR_INTERNAL_PORT"), "api"),
+            jellyfin=Service("jellyfin", _required_int("NAH_JELLYFIN_INTERNAL_PORT")),
+            seerr=Service("seerr", _required_int("NAH_SEERR_INTERNAL_PORT"), "api/v1"),
+            flaresolverr=Service("flaresolverr", _required_int("NAH_FLARESOLVERR_INTERNAL_PORT")),
+        ),
+    )
     if env.public_mode and (env.admin_password == DEFAULT_PASSWORD or len(env.admin_password) < 12):
         raise ConfigError(
             "NAH_PUBLIC_MODE=true requires a non-default NAH_ADMIN_PASSWORD of at least 12 characters"
@@ -124,7 +153,7 @@ def load_env() -> Env:
 
 
 def _flag(name: str) -> bool:
-    return os.environ.get(name, "false").lower() in ("1", "true", "yes")
+    return name.lower() in ("1", "true", "yes")
 
 
 def read_api_key(app: str) -> str:
