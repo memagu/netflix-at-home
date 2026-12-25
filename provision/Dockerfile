@@ -6,11 +6,13 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     NAH_DESIRED_TOML=/app/desired.toml \
     PATH=/app/.venv/bin:$PATH \
-    PYTHONPATH=/app/src
+    PYTHONPATH=/app
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 
-COPY src /app/src
+COPY __init__.py __main__.py apply.py config.py verify.py /app/provision/
+COPY seed /app/provision/seed/
+COPY services /app/provision/services/
 
 ENTRYPOINT ["python", "-m", "provision"]
