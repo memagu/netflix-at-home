@@ -29,7 +29,8 @@ A preconfigured Docker-based [Jellyfin](https://jellyfin.org/) +
    ```
 
 2. Run `./setup`. It asks about LAN access, lets you choose or generate an admin
-   password, writes `.env`, starts the stack, and waits for first setup (a few minutes).
+   password, writes `.env`, starts the stack, and shows setup progress while waiting
+   (first boot takes a few minutes).
 
 3. Open the Jellyfin URL printed by setup and log in with the printed credentials.
 

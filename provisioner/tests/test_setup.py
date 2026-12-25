@@ -91,7 +91,10 @@ def test_setup_local_writes_config_and_starts_stack(tmp_path):
     assert len(values["NAH_ADMIN_PASSWORD"]) == 32
     assert values["NAH_ADMIN_PASSWORD"] != "change-this-password"
     assert values["NAH_ADMIN_PASSWORD"] in result.stdout
-    assert log.read_text().splitlines() == ["compose up -d --build", "compose wait provisioner"]
+    calls = log.read_text().splitlines()
+    assert "compose up -d --build" in calls
+    assert "compose logs -f provisioner" in calls
+    assert "compose wait provisioner" in calls
     assert "Setup complete" in result.stdout
 
 
@@ -111,7 +114,10 @@ def test_setup_lan_uses_ip_and_custom_password(tmp_path):
     assert values["NAH_REQUESTS_URL"] == "http://192.168.50.10:5055"
     assert values["NAH_ADMIN_PASSWORD"] == password
     assert password not in result.stdout
-    assert log.read_text().splitlines() == ["compose up -d --build", "compose wait provisioner"]
+    calls = log.read_text().splitlines()
+    assert "compose up -d --build" in calls
+    assert "compose logs -f provisioner" in calls
+    assert "compose wait provisioner" in calls
 
 
 def test_setup_reuses_existing_env_without_overwrite(tmp_path):
@@ -126,7 +132,10 @@ def test_setup_reuses_existing_env_without_overwrite(tmp_path):
     assert result.returncode == 0, result.stderr
     assert env_file.read_text() == "KEEP=me\n"
     assert "already exists" in result.stdout
-    assert log.read_text().splitlines() == ["compose up -d --build", "compose wait provisioner"]
+    calls = log.read_text().splitlines()
+    assert "compose up -d --build" in calls
+    assert "compose logs -f provisioner" in calls
+    assert "compose wait provisioner" in calls
 
 
 def test_setup_missing_runtime_alerts(tmp_path):
@@ -200,5 +209,7 @@ def test_setup_wait_failure_shows_logs_and_keeps_env(tmp_path):
     assert "rerun ./setup" in result.stderr
     assert (repo / ".env").exists()
     calls = log.read_text().splitlines()
-    assert calls[:2] == ["compose up -d --build", "compose wait provisioner"]
+    assert "compose up -d --build" in calls
+    assert "compose logs -f provisioner" in calls
+    assert "compose wait provisioner" in calls
     assert "compose logs --tail=50 provisioner" in calls

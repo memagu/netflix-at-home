@@ -66,8 +66,16 @@ start_stack() {
     printf '%s\n' "error: failed to start the stack." >&2
     exit 1
   fi
-  printf '%s\n' "Waiting for the one-time provisioner to finish..."
+  printf '%s\n' "Following provisioning logs (first setup takes a few minutes)..."
+  "${COMPOSE[@]}" logs -f provisioner &
+  logs_pid=$!
+  wait_status=0
   if ! "${COMPOSE[@]}" wait provisioner; then
+    wait_status=1
+  fi
+  kill "$logs_pid" 2>/dev/null || true
+  wait "$logs_pid" 2>/dev/null || true
+  if (( wait_status )); then
     printf '\n%s\n\n' "error: provisioning failed. Recent logs:" >&2
     "${COMPOSE[@]}" logs --tail=50 provisioner >&2 || true
     printf '%s\n' "Fix the issue above, then rerun ./setup (it will reuse .env)." >&2
