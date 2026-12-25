@@ -1,3 +1,5 @@
+import stat
+
 from provision.qbit_config import (
     credentials_match,
     hash_password,
@@ -20,16 +22,28 @@ def test_seed_new_file(tmp_path):
     text = path.read_text()
     assert "[LegalNotice]\nAccepted=true" in text
     assert "[WebUI]\nAddress=*" in text
+    assert "[Network]\nPortForwardingEnabled=false" in text
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
-def test_idempotent_and_updates_password_keeping_settings(tmp_path):
+def test_preserves_webui_settings_and_removes_legacy_keys(tmp_path):
     path = tmp_path / "qBittorrent.conf"
-    path.write_text("[BitTorrent]\nSession\\Port=6881\n")
+    path.write_text(
+        "[Preferences]\nWebUI\\Username=old\nWebUI\\Password_PBKDF2=@ByteArray(x:y)\n"
+        "Connection\\UPnP=true\n\n[WebUI]\nAddress=10.0.0.5\nCSRFProtection=false\n"
+        'Username=old\nPassword_PBKDF2="@ByteArray(x:y)"\n'
+    )
     assert seed_file(path, "admin", "secret")
+    text = path.read_text()
+    assert "WebUI\\Username" not in text
+    assert "CSRFProtection=false" in text
+    assert "Address=10.0.0.5" in text
+    assert "Connection\\UPnP=true" in text
+    assert credentials_match(path, "admin", "secret")
     assert not seed_file(path, "admin", "secret")
-    assert "Session\\Port=6881" in path.read_text()
 
     assert seed_file(path, "admin", "new-secret")
+    text = path.read_text()
+    assert "CSRFProtection=false" in text
     assert credentials_match(path, "admin", "new-secret")
     assert not credentials_match(path, "admin", "secret")
-    assert "Session\\Port=6881" in path.read_text()

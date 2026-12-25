@@ -3,14 +3,18 @@ name: netflix-at-home
 x-provision-env: &provision-env
   PUID: ${PUID:-1000}
   PGID: ${PGID:-1000}
-  QBIT_USERNAME: ${QBIT_USERNAME:-admin}
-  QBIT_PASSWORD: ${QBIT_PASSWORD:-change-this-password}
-  QBIT_WEBUI_PORT: ${QBIT_WEBUI_PORT:-8080}
-  JELLYFIN_ADMIN_USER: ${JELLYFIN_ADMIN_USER:-admin}
-  JELLYFIN_ADMIN_PASSWORD: ${JELLYFIN_ADMIN_PASSWORD:-change-this-password}
-  WATCH_URL: ${WATCH_URL:-http://localhost:8096}
-  REQUESTS_URL: ${REQUESTS_URL:-http://localhost:5055}
-  PUBLIC_MODE: ${PUBLIC_MODE:-false}
+  NAH_ADMIN_USER: ${NAH_ADMIN_USER:-admin}
+  NAH_ADMIN_PASSWORD: ${NAH_ADMIN_PASSWORD:-change-this-password}
+  NAH_ADMIN_BIND_ADDR: ${NAH_ADMIN_BIND_ADDR:-127.0.0.1}
+  NAH_QBIT_WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:-8080}
+  NAH_RADARR_PORT: ${NAH_RADARR_PORT:-7878}
+  NAH_SONARR_PORT: ${NAH_SONARR_PORT:-8989}
+  NAH_BAZARR_PORT: ${NAH_BAZARR_PORT:-6767}
+  NAH_ADMIN_URL_BASE: ${NAH_ADMIN_URL_BASE:-http://localhost}
+  NAH_WATCH_URL: ${NAH_WATCH_URL:-http://localhost:8096}
+  NAH_REQUESTS_URL: ${NAH_REQUESTS_URL:-http://localhost:5055}
+  NAH_PUBLIC_MODE: ${NAH_PUBLIC_MODE:-false}
+  NAH_ADMIN_LOCAL_BYPASS: ${NAH_ADMIN_LOCAL_BYPASS:-false}
 
 services:
   # One-shot pre-start: runtime dirs/ownership, qBittorrent credentials, pinned JE plugin.
@@ -43,20 +47,6 @@ services:
     depends_on:
       seed:
         condition: service_completed_successfully
-      qbittorrent:
-        condition: service_healthy
-      prowlarr:
-        condition: service_healthy
-      radarr:
-        condition: service_healthy
-      sonarr:
-        condition: service_healthy
-      bazarr:
-        condition: service_healthy
-      jellyfin:
-        condition: service_healthy
-      seerr:
-        condition: service_healthy
     restart: "no"
 
   # Download client — host network for peer connectivity/IPv6 and no NAT layer.
@@ -70,14 +60,14 @@ services:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Stockholm}
-      WEBUI_PORT: ${QBIT_WEBUI_PORT:-8080}
-      TORRENTING_PORT: ${QBIT_TORRENT_PORT:-6881}
+      WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:-8080}
+      TORRENTING_PORT: ${NAH_QBIT_TORRENT_PORT:-6881}
     volumes:
       - ./config/qbittorrent:/config
       - ./downloads:/downloads
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${QBIT_WEBUI_PORT:-8080}/ >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${NAH_QBIT_WEBUI_PORT:-8080}/ >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
@@ -85,6 +75,9 @@ services:
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
+    dns:
+      - ${NAH_DNS_PRIMARY:-1.1.1.1}
+      - ${NAH_DNS_SECONDARY:-9.9.9.9}
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -95,7 +88,7 @@ services:
     volumes:
       - ./config/prowlarr:/config
     ports:
-      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${PROWLARR_PORT:-9696}:9696"
+      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_PROWLARR_PORT:-9696}:9696"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9696/ping >/dev/null || exit 1"]
@@ -118,7 +111,7 @@ services:
       - ./media/movies:/movies
       - ./downloads:/downloads
     ports:
-      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${RADARR_PORT:-7878}:7878"
+      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_RADARR_PORT:-7878}:7878"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
@@ -143,7 +136,7 @@ services:
       - ./media/shows:/shows
       - ./downloads:/downloads
     ports:
-      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${SONARR_PORT:-8989}:8989"
+      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_SONARR_PORT:-8989}:8989"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
@@ -168,7 +161,7 @@ services:
       - ./media/movies:/movies
       - ./media/shows:/shows
     ports:
-      - "${ADMIN_BIND_ADDR:-127.0.0.1}:${BAZARR_PORT:-6767}:6767"
+      - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_BAZARR_PORT:-6767}:6767"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:6767/api/system/ping >/dev/null || exit 1"]
@@ -186,12 +179,12 @@ services:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Stockholm}
-      JELLYFIN_PublishedServerUrl: ${WATCH_URL:-http://localhost:8096}
+      JELLYFIN_PublishedServerUrl: ${NAH_WATCH_URL:-http://localhost:8096}
     volumes:
       - ./config/jellyfin:/config
       - ./media:/media
     ports:
-      - "${PUBLIC_BIND_ADDR:-0.0.0.0}:${JELLYFIN_PORT:-8096}:8096"
+      - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_JELLYFIN_PORT:-8096}:8096"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8096/health >/dev/null || exit 1"]
@@ -210,11 +203,11 @@ services:
     environment:
       TZ: ${TZ:-Europe/Stockholm}
       PORT: 5055
-      API_KEY: ${SEERR_API_KEY:-}
+      API_KEY: ${NAH_SEERR_API_KEY:-}
     volumes:
       - ./config/seerr:/app/config
     ports:
-      - "${PUBLIC_BIND_ADDR:-0.0.0.0}:${SEERR_PORT:-5055}:5055"
+      - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_SEERR_PORT:-5055}:5055"
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -229,6 +222,9 @@ services:
 
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    dns:
+      - ${NAH_DNS_PRIMARY:-1.1.1.1}
+      - ${NAH_DNS_SECONDARY:-9.9.9.9}
     environment:
       TZ: ${TZ:-Europe/Stockholm}
       LOG_LEVEL: info

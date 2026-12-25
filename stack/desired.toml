@@ -11,7 +11,6 @@ subtitle_languages = ["en", "sv"]
 server_name = "netflix-at-home"
 remote_access = true
 auto_port_mapping = false
-hardware_acceleration = "none"
 
 [[jellyfin.libraries]]
 name = "Movies"
@@ -26,7 +25,6 @@ path = "/media/shows"
 [jellyfin_enhanced]
 enabled = true
 version = "12.19.0.0"
-asset = "Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip"
 url = "https://github.com/n00bcodr/Jellyfin-Enhanced/releases/download/12.19.0.0/Jellyfin.Plugin.JellyfinEnhanced_12.0.0.zip"
 sha256 = "57fb5f9a38615fb0d37f476bf435b3b452d34b0dd0b49f78d340d94ba1b9ef7c"
 seerr_integration = true
@@ -34,11 +32,16 @@ show_search_results = true
 requests_page = true
 downloads_in_requests = true
 auto_import_users = true
+# JE features that default on; disabled for a focused UI unless you want them.
+elsewhere_enabled = false
+auto_pause_enabled = false
+random_button_enabled = false
+pause_screen_enabled = false
+bookmarks_enabled = false
 
 [qbittorrent]
 save_path = "/downloads"
 temp_path = "/downloads/incomplete"
-# main had a temp path configured but never enabled it; set true to keep partials separate.
 temp_path_enabled = false
 seed_ratio = 1.2
 share_limit_action = "stop" # stop | remove | remove_with_content
@@ -50,7 +53,7 @@ categories = ["radarr", "tv-sonarr"]
 
 [radarr]
 root_folder = "/movies"
-# created by provisioning, ported from main: all 1080p + 2160p qualities, upgrades on
+# custom profile: all 1080p + 2160p qualities, upgrades on
 quality_profile = "HD+"
 
 [radarr.download_client]
@@ -73,7 +76,7 @@ sync_level = "fullSync"
 [solver]
 enabled = true
 tag = "solver"
-request_timeout = 60
+request_timeout = 90
 
 [[prowlarr.indexers]]
 id = "1337x"
@@ -95,17 +98,28 @@ id = "limetorrents"
 
 [[prowlarr.indexers]]
 id = "torrentdownloads"
+solver = true
 
 [[prowlarr.indexers]]
-id = "internetarchive"
+id = "torrentdownload"
 
-# Native Prowlarr definitions (not YAML); selected by schema name.
+[[prowlarr.indexers]]
+id = "TorrentsCSV"
+
+[[prowlarr.indexers]]
+id = "extratorrent-st"
+solver = true
+
+[[prowlarr.indexers]]
+id = "uindex"
+solver = true
+
+[[prowlarr.indexers]]
+id = "nyaasi"
+
+# Native Prowlarr definition (not YAML); selected by schema name.
 [[prowlarr.indexers]]
 name = "Knaben"
-
-[[prowlarr.indexers]]
-name = "RuTracker.org"
-solver = true
 
 [seerr]
 application_title = "Netflix at Home"

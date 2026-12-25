@@ -1,4 +1,4 @@
-"""Read/write qBittorrent 5.x WebUI credentials in qBittorrent.conf."""
+"""qBittorrent 5.x config seeding (WebUI credentials, safe defaults)."""
 
 from __future__ import annotations
 
@@ -41,32 +41,59 @@ def _parse(text: str) -> configparser.ConfigParser:
 
 
 def seed_file(path: Path, username: str, password: str) -> bool:
-    """Write credentials if they don't already match; return True if changed."""
+    """Update only seeded keys; return True if the file changed."""
     config = _parse(path.read_text() if path.exists() else "")
-    if (
-        config.has_section("WebUI")
-        and config.get("WebUI", "Username", fallback=None) == username
-        and password_matches(config.get("WebUI", "Password_PBKDF2", fallback=None), password)
-    ):
-        return False
+    changed = False
 
-    config["LegalNotice"] = {"Accepted": "true"}
-    config["WebUI"] = {
-        "Address": "*",
-        "ServerDomains": "*",
-        "Username": username,
-        "Password_PBKDF2": hash_password(password),
-    }
+    if config.get("LegalNotice", "Accepted", fallback=None) != "true":
+        if not config.has_section("LegalNotice"):
+            config["LegalNotice"] = {}
+        config["LegalNotice"]["Accepted"] = "true"
+        changed = True
+
+    # Disable UPnP/NAT-PMP before qBittorrent starts so a failed apply never
+    # opens a router port.
+    if config.get("Network", "PortForwardingEnabled", fallback=None) != "false":
+        if not config.has_section("Network"):
+            config["Network"] = {}
+        config["Network"]["PortForwardingEnabled"] = "false"
+        changed = True
+
+    if not config.has_section("WebUI"):
+        config["WebUI"] = {}
+        changed = True
+    webui = config["WebUI"]
+    for key, value in (("Address", "*"), ("ServerDomains", "*")):
+        if key not in webui:
+            webui[key] = value
+            changed = True
+    if webui.get("Username") != username:
+        webui["Username"] = username
+        changed = True
+    if not password_matches(webui.get("Password_PBKDF2"), password):
+        webui["Password_PBKDF2"] = hash_password(password)
+        changed = True
+
+    # qBittorrent 5.3 migrates legacy Preferences/WebUI\* keys over the new
+    # [WebUI] section; drop them so seeded credentials win.
+    if config.has_section("Preferences"):
+        legacy = [key for key in config["Preferences"] if key.startswith("WebUI\\")]
+        for key in legacy:
+            del config["Preferences"][key]
+        changed = changed or bool(legacy)
+
+    if not changed:
+        return False
     out = io.StringIO()
     config.write(out, space_around_delimiters=False)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(out.getvalue())
+    os.chmod(path, 0o600)
     return True
 
 
 def credentials_match(path: Path, username: str, password: str) -> bool:
     config = _parse(path.read_text() if path.exists() else "")
-    return (
-        config.get("WebUI", "Username", fallback=None) == username
-        and password_matches(config.get("WebUI", "Password_PBKDF2", fallback=None), password)
+    return config.get("WebUI", "Username", fallback=None) == username and password_matches(
+        config.get("WebUI", "Password_PBKDF2", fallback=None), password
     )

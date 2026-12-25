@@ -6,9 +6,7 @@ import os
 from pathlib import Path
 
 from . import je_plugin, qbit_config
-from .config import Env
-
-APPS = ("qbittorrent", "prowlarr", "radarr", "sonarr", "bazarr", "jellyfin", "seerr")
+from .config import CONFIG_DIR, DOWNLOADS_DIR, MEDIA_DIR, Env, runtime_dirs
 
 
 def _chown_tree(path: Path, env: Env) -> None:
@@ -20,16 +18,13 @@ def _chown_tree(path: Path, env: Env) -> None:
 def seed(
     desired: dict,
     env: Env,
-    config_dir: Path = Path("/config"),
-    downloads_dir: Path = Path("/downloads"),
-    media_dir: Path = Path("/media"),
+    config_dir: Path = CONFIG_DIR,
+    downloads_dir: Path = DOWNLOADS_DIR,
+    media_dir: Path = MEDIA_DIR,
     fetch=je_plugin.download,
 ) -> list[str]:
     changed: list[str] = []
-    dirs = [config_dir, *(config_dir / name for name in APPS)]
-    dirs += [downloads_dir, downloads_dir / "incomplete"]
-    dirs += [media_dir, media_dir / "movies", media_dir / "shows"]
-    for path in dirs:
+    for path in runtime_dirs(config_dir, downloads_dir, media_dir):
         path.mkdir(parents=True, exist_ok=True)
         if os.geteuid() == 0:
             os.chown(path, env.puid, env.pgid)
@@ -37,7 +32,7 @@ def seed(
     qbit_dir = config_dir / "qbittorrent" / "qBittorrent"
     qbit_dir.mkdir(parents=True, exist_ok=True)
     qbit_conf = qbit_dir / "qBittorrent.conf"
-    if qbit_config.seed_file(qbit_conf, env.qbit_username, env.qbit_password):
+    if qbit_config.seed_file(qbit_conf, env.admin_user, env.admin_password):
         changed.append("qBittorrent WebUI credentials written")
     if os.geteuid() == 0:
         os.chown(qbit_dir, env.puid, env.pgid)

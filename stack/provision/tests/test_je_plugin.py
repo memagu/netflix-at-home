@@ -1,7 +1,6 @@
 import zipfile
 
 import pytest
-
 from provision.je_plugin import SeedError, install, installed, sha256_file
 
 
@@ -35,7 +34,9 @@ def test_install_and_idempotent(tmp_path, cfg):
     archive, config = cfg
     jf = tmp_path / "jellyfin"
     assert install(jf, config, fetch=fetch_from(archive))
-    dll = jf / "data" / "plugins" / "JellyfinEnhanced_1.2.3" / "Jellyfin.Plugin.JellyfinEnhanced.dll"
+    dll = (
+        jf / "data" / "plugins" / "JellyfinEnhanced_1.2.3" / "Jellyfin.Plugin.JellyfinEnhanced.dll"
+    )
     assert dll.read_bytes() == b"dll"
     assert installed(jf, config)
     assert not install(jf, config, fetch=fetch_from(archive))
@@ -45,9 +46,21 @@ def test_checksum_mismatch(tmp_path, cfg):
     _, config = cfg
     bad = tmp_path / "bad.zip"
     make_zip(bad, {"x.dll": b"x"})
+    jf = tmp_path / "jellyfin"
     with pytest.raises(SeedError):
-        install(tmp_path / "jellyfin", config, fetch=fetch_from(bad))
-    assert not installed(tmp_path / "jellyfin", config)
+        install(jf, config, fetch=fetch_from(bad))
+    assert not installed(jf, config)
+
+
+def test_failed_upgrade_keeps_installed_version(tmp_path, cfg):
+    archive, config = cfg
+    jf = tmp_path / "jellyfin"
+    assert install(jf, config, fetch=fetch_from(archive))
+    bad = tmp_path / "bad.zip"
+    make_zip(bad, {"x.dll": b"x"})
+    with pytest.raises(SeedError):
+        install(jf, dict(config, version="1.2.4"), fetch=fetch_from(bad))
+    assert installed(jf, config)
 
 
 def test_requires_dll(tmp_path, cfg):

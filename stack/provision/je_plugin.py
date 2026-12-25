@@ -7,10 +7,12 @@ import json
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import requests
+
+JE_GUID = "f69e946a-4b3c-4e9a-8f0a-8d7c1b2c4d9b"
 
 
 class SeedError(Exception):
@@ -35,12 +37,7 @@ def download(url: str, dest: Path) -> None:
 
 
 def plugin_path(jellyfin_config_dir: Path, config: dict) -> Path:
-    return (
-        jellyfin_config_dir
-        / "data"
-        / "plugins"
-        / f"JellyfinEnhanced_{config['version']}"
-    )
+    return jellyfin_config_dir / "data" / "plugins" / f"JellyfinEnhanced_{config['version']}"
 
 
 def installed(jellyfin_config_dir: Path, config: dict) -> bool:

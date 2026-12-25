@@ -17,7 +17,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="provision")
     parser.add_argument("command", choices=("seed", "apply", "verify"))
     parser.add_argument(
-        "--desired", default=os.environ.get("DESIRED_TOML", "/app/desired.toml")
+        "--desired", default=os.environ.get("NAH_DESIRED_TOML", "/app/desired.toml")
     )
     args = parser.parse_args()
 
@@ -40,9 +40,14 @@ def main() -> int:
     if args.command == "apply":
         try:
             apply(desired, env)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - top-level CLI error boundary
             print(f"apply failed: {exc}", file=sys.stderr)
             return 1
+        failures = verify(desired, env)
+        if failures:
+            print("\n".join(f"FAIL: {f}" for f in failures), file=sys.stderr)
+            return 1
+        print("apply: ok")
         return 0
 
     failures = verify(desired, env)
