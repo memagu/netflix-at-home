@@ -12,7 +12,6 @@ CONFIG_DIR = Path("/config")
 DOWNLOADS_DIR = Path("/downloads")
 MEDIA_DIR = Path("/media")
 APPS = ("qbittorrent", "prowlarr", "radarr", "sonarr", "bazarr", "jellyfin", "seerr")
-DEFAULT_PASSWORD = "change-this-password"
 
 
 class ConfigError(Exception):
@@ -101,9 +100,12 @@ def load_desired(path: str | Path) -> dict:
 
 def _required(name: str) -> str:
     try:
-        return os.environ[name]
+        value = os.environ[name]
     except KeyError as exc:
         raise ConfigError(f"missing environment variable: {name}") from exc
+    if not value.strip():
+        raise ConfigError(f"missing environment variable: {name}")
+    return value
 
 
 def _required_int(name: str) -> int:
@@ -139,10 +141,6 @@ def load_env() -> Env:
             flaresolverr=Service("flaresolverr", _required_int("NAH_FLARESOLVERR_INTERNAL_PORT")),
         ),
     )
-    if env.public_mode and (env.admin_password == DEFAULT_PASSWORD or len(env.admin_password) < 12):
-        raise ConfigError(
-            "NAH_PUBLIC_MODE=true requires a non-default NAH_ADMIN_PASSWORD of at least 12 characters"
-        )
     if env.admin_local_bypass and (
         env.public_mode or env.admin_bind_addr not in ("127.0.0.1", "localhost")
     ):

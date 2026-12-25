@@ -34,7 +34,7 @@ A preconfigured Docker-based [Jellyfin](https://jellyfin.org/) +
    cp .env.example .env
    ```
 
-   - Set `NAH_ADMIN_PASSWORD` (at least 12 characters; `openssl rand -hex 16` prints one).
+   - Set `NAH_ADMIN_PASSWORD` (strong password recommended, 12+ characters; `openssl rand -hex 16` prints one).
    - TV/phone: replace `localhost` in `NAH_WATCH_URL` and `NAH_REQUESTS_URL` with your
      computer's LAN IP (`hostname -I` on Linux, `ipconfig` on Windows).
      Local-only: keep `localhost` URLs and set `NAH_PUBLIC_BIND_ADDR=127.0.0.1`.

@@ -33,7 +33,7 @@ Only Jellyfin and Seerr belong behind an existing reverse proxy. On the same hos
 - `requests.<domain>` -> `http://<NAH_PUBLIC_BIND_ADDR>:<NAH_SEERR_PORT>`
 
 Set `NAH_WATCH_URL` and `NAH_REQUESTS_URL` to those exact public URLs and
-`NAH_PUBLIC_MODE=true` (requires a non-default password of at least 12 characters).
+`NAH_PUBLIC_MODE=true` (use a strong password; 12+ characters recommended).
 Keep admin ports off the proxy. If clients appear as the proxy IP, add the proxy IP to
 Jellyfin's Known Proxies. For direct LAN access, set `NAH_PUBLIC_BIND_ADDR` and
 `NAH_ADMIN_BIND_ADDR` to `0.0.0.0` or a LAN IP.

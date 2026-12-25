@@ -113,31 +113,26 @@ def test_load_env_missing(monkeypatch):
         load_env()
 
 
-@pytest.mark.parametrize("key", ("NAH_RADARR_INTERNAL_PORT", "NAH_WATCH_URL"))
+@pytest.mark.parametrize("key", ("NAH_ADMIN_PASSWORD", "NAH_RADARR_INTERNAL_PORT", "NAH_WATCH_URL"))
 def test_load_env_requires_key(env, monkeypatch, key):
     monkeypatch.delenv(key)
     with pytest.raises(ConfigError):
         load_env()
 
 
-def test_public_mode_rejects_weak_password(env, monkeypatch):
+def test_password_strength_is_not_enforced(env, monkeypatch):
     monkeypatch.setenv("NAH_PUBLIC_MODE", "true")
-    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "change-this-password")
-    with pytest.raises(ConfigError):
-        load_env()
-    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "short")
-    with pytest.raises(ConfigError):
-        load_env()
-    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "12345678901")
-    with pytest.raises(ConfigError):
-        load_env()
-    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "123456789012")
-    assert load_env().public_mode
+    for password in ("short", "change-this-password", "12345678901"):
+        monkeypatch.setenv("NAH_ADMIN_PASSWORD", password)
+        loaded = load_env()
+        assert loaded.public_mode
+        assert loaded.admin_password == password
 
 
-def test_public_mode_allows_default_password_when_disabled(env, monkeypatch):
-    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "change-this-password")
-    assert not load_env().public_mode
+def test_empty_admin_password_fails(env, monkeypatch):
+    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "")
+    with pytest.raises(ConfigError, match="NAH_ADMIN_PASSWORD"):
+        load_env()
 
 
 def test_local_bypass_requires_loopback_and_not_public(env, monkeypatch):
