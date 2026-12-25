@@ -200,7 +200,6 @@ services:
     environment:
       TZ: ${TZ:-Europe/Stockholm}
       PORT: 5055
-      API_KEY: ${NAH_SEERR_API_KEY:-}
     volumes:
       - ./config/seerr:/app/config
     ports:
