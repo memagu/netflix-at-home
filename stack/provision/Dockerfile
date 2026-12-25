@@ -4,7 +4,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
-    DESIRED_TOML=/app/desired.toml \
+    NAH_DESIRED_TOML=/app/desired.toml \
     PATH=/app/.venv/bin:$PATH
 
 COPY pyproject.toml uv.lock ./

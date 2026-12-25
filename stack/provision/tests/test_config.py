@@ -1,18 +1,39 @@
 import pytest
-
 from provision.config import ConfigError, load_desired, load_env
 
 DESIRED = """\
 [jellyfin_enhanced]
 enabled = true
 version = "1.0"
-asset = "a.zip"
 url = "https://example.invalid/a.zip"
 sha256 = "aaaa"
 
 [qbittorrent]
 save_path = "/downloads"
 """
+
+ENV_KEYS = {
+    "PUID": "1000",
+    "PGID": "1000",
+    "NAH_ADMIN_USER": "u",
+    "NAH_ADMIN_PASSWORD": "long-enough-password",
+    "NAH_ADMIN_BIND_ADDR": "127.0.0.1",
+    "NAH_QBIT_WEBUI_PORT": "8080",
+    "NAH_RADARR_PORT": "7878",
+    "NAH_SONARR_PORT": "8989",
+    "NAH_BAZARR_PORT": "6767",
+    "NAH_ADMIN_URL_BASE": "http://localhost",
+    "NAH_WATCH_URL": "http://watch",
+    "NAH_REQUESTS_URL": "http://requests",
+}
+
+
+@pytest.fixture
+def env(monkeypatch):
+    for key in ("NAH_PUBLIC_MODE", "NAH_ADMIN_LOCAL_BYPASS"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in ENV_KEYS.items():
+        monkeypatch.setenv(key, value)
 
 
 def test_loads_valid_config(tmp_path):
@@ -35,27 +56,13 @@ def test_je_requires_pin_fields(tmp_path):
         load_desired(path)
 
 
-ENV_KEYS = {
-    "PUID": "1000",
-    "PGID": "1000",
-    "NAH_ADMIN_USER": "u",
-    "NAH_ADMIN_PASSWORD": "p",
-    "NAH_QBIT_WEBUI_PORT": "8080",
-    "NAH_RADARR_PORT": "7878",
-    "NAH_SONARR_PORT": "8989",
-    "NAH_BAZARR_PORT": "6767",
-    "NAH_ADMIN_URL_BASE": "http://localhost",
-    "NAH_WATCH_URL": "http://watch",
-    "NAH_REQUESTS_URL": "http://requests",
-}
-
-
-def test_load_env(monkeypatch):
-    for key, value in ENV_KEYS.items():
-        monkeypatch.setenv(key, value)
-    env = load_env()
-    assert (env.puid, env.admin_user, env.qbit_webui_port) == (1000, "u", 8080)
-    assert not env.admin_local_bypass
+def test_load_env(env):
+    loaded = load_env()
+    assert loaded.admin_user == "u"
+    assert loaded.qbit_webui_port == 8080
+    assert loaded.admin_bind_addr == "127.0.0.1"
+    assert not loaded.public_mode
+    assert not loaded.admin_local_bypass
 
 
 def test_load_env_missing(monkeypatch):
@@ -65,17 +72,30 @@ def test_load_env_missing(monkeypatch):
         load_env()
 
 
-def test_public_mode_rejects_default_password(monkeypatch):
-    for key, value in ENV_KEYS.items():
-        monkeypatch.setenv(key, value)
+def test_public_mode_rejects_weak_password(env, monkeypatch):
+    monkeypatch.setenv("NAH_PUBLIC_MODE", "true")
     monkeypatch.setenv("NAH_ADMIN_PASSWORD", "change-this-password")
+    with pytest.raises(ConfigError):
+        load_env()
+    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "short")
+    with pytest.raises(ConfigError):
+        load_env()
+    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "a-long-enough-password")
+    assert load_env().public_mode
+
+
+def test_public_mode_allows_default_password_when_disabled(env, monkeypatch):
+    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "change-this-password")
+    assert not load_env().public_mode
+
+
+def test_local_bypass_requires_loopback_and_not_public(env, monkeypatch):
+    monkeypatch.setenv("NAH_ADMIN_LOCAL_BYPASS", "true")
+    assert load_env().admin_local_bypass
+    monkeypatch.setenv("NAH_ADMIN_BIND_ADDR", "0.0.0.0")
+    with pytest.raises(ConfigError):
+        load_env()
+    monkeypatch.setenv("NAH_ADMIN_BIND_ADDR", "127.0.0.1")
     monkeypatch.setenv("NAH_PUBLIC_MODE", "true")
     with pytest.raises(ConfigError):
         load_env()
-
-
-def test_local_bypass_flag(monkeypatch):
-    for key, value in ENV_KEYS.items():
-        monkeypatch.setenv(key, value)
-    monkeypatch.setenv("NAH_ADMIN_LOCAL_BYPASS", "true")
-    assert load_env().admin_local_bypass

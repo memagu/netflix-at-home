@@ -5,6 +5,7 @@ x-provision-env: &provision-env
   PGID: ${PGID:-1000}
   NAH_ADMIN_USER: ${NAH_ADMIN_USER:-admin}
   NAH_ADMIN_PASSWORD: ${NAH_ADMIN_PASSWORD:-change-this-password}
+  NAH_ADMIN_BIND_ADDR: ${NAH_ADMIN_BIND_ADDR:-127.0.0.1}
   NAH_QBIT_WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:-8080}
   NAH_RADARR_PORT: ${NAH_RADARR_PORT:-7878}
   NAH_SONARR_PORT: ${NAH_SONARR_PORT:-8989}
@@ -183,7 +184,7 @@ services:
       - ./config/jellyfin:/config
       - ./media:/media
     ports:
-      - "${NAH_PUBLIC_BIND_ADDR:-0.0.0.0}:${NAH_JELLYFIN_PORT:-8096}:8096"
+      - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_JELLYFIN_PORT:-8096}:8096"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8096/health >/dev/null || exit 1"]
@@ -206,7 +207,7 @@ services:
     volumes:
       - ./config/seerr:/app/config
     ports:
-      - "${NAH_PUBLIC_BIND_ADDR:-0.0.0.0}:${NAH_SEERR_PORT:-5055}:5055"
+      - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_SEERR_PORT:-5055}:5055"
     security_opt:
       - no-new-privileges:true
     cap_drop:
