@@ -10,7 +10,7 @@ from .config import Env
 from .je_plugin import JE_GUID
 
 
-def link_mappings(desired: dict, env: Env) -> dict:
+def link_mappings(env: Env) -> dict:
     watch = env.watch_url.rstrip("/")
     admin_base = env.admin_url_base.rstrip("/")
     return {
@@ -47,7 +47,7 @@ def apply_jellyfin_enhanced(
     url = f"{jellyfin_info['base']}/Plugins/{JE_GUID}/Configuration"
     current = requests.get(url, headers=jellyfin_info["headers"], timeout=15).json()
     seerr = desired["seerr"]
-    mappings = link_mappings(desired, env)
+    mappings = link_mappings(env)
     watch = env.watch_url.rstrip("/")
     sonarr = _instance(
         "Sonarr",

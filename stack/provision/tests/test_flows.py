@@ -3,7 +3,6 @@ import json
 import pytest
 import requests
 from provision import bazarr, jellyfin, prowlarr, seerr, servarr
-from provision.config import Env
 
 
 class Response:
@@ -20,26 +19,7 @@ class Response:
             raise requests.HTTPError(self.text)
 
 
-def make_env(bypass=False):
-    return Env(
-        puid=1000,
-        pgid=1000,
-        admin_user="admin",
-        admin_password="secret",
-        admin_bind_addr="127.0.0.1",
-        qbit_webui_port=8080,
-        radarr_port=7878,
-        sonarr_port=8989,
-        bazarr_port=6767,
-        admin_url_base="http://localhost",
-        watch_url="http://localhost:8096",
-        requests_url="http://localhost:5055",
-        public_mode=False,
-        admin_local_bypass=bypass,
-    )
-
-
-def test_bazarr_first_run_configures_defaults_auth_and_connections(monkeypatch, tmp_path):
+def test_bazarr_first_run_configures_defaults_auth_and_connections(monkeypatch, tmp_path, make_env):
     (tmp_path / "bazarr" / "config").mkdir(parents=True)
     (tmp_path / "bazarr" / "config" / "config.yaml").write_text("auth:\n  apikey: key\n")
     monkeypatch.setattr(bazarr, "CONFIG_DIR", tmp_path)
@@ -93,7 +73,7 @@ def test_bazarr_first_run_configures_defaults_auth_and_connections(monkeypatch, 
     assert posted["languages-enabled"] == ["en", "sv"]
 
 
-def test_seerr_recovers_after_partial_setup_without_re_auth(monkeypatch, tmp_path):
+def test_seerr_recovers_after_partial_setup_without_re_auth(monkeypatch, tmp_path, make_env):
     seerr_dir = tmp_path / "seerr"
     seerr_dir.mkdir()
     (seerr_dir / "settings.json").write_text(
@@ -178,7 +158,7 @@ def test_prowlarr_indexer_timeout_treats_server_created_entry_as_success(monkeyp
     assert "warning" not in capsys.readouterr().out
 
 
-def test_servarr_reconciles_credentials_when_login_fails(monkeypatch):
+def test_servarr_reconciles_credentials_when_login_fails(monkeypatch, make_env):
     host = {
         "authenticationMethod": "forms",
         "authenticationRequired": "enabled",
@@ -194,7 +174,10 @@ def test_servarr_reconciles_credentials_when_login_fails(monkeypatch):
         lambda url, headers=None, json=None, **kwargs: puts.append(json) or Response({}),
     )
     servarr.ensure_web_auth(
-        "http://radarr:7878/api/v3", "http://radarr:7878", "radarr", make_env(True)
+        "http://radarr:7878/api/v3",
+        "http://radarr:7878",
+        "radarr",
+        make_env(admin_local_bypass=True),
     )
     assert len(puts) == 1
     assert puts[0]["username"] == "admin"
@@ -203,7 +186,7 @@ def test_servarr_reconciles_credentials_when_login_fails(monkeypatch):
     assert puts[0]["allowedHosts"] == "radarr,localhost,127.0.0.1"
 
 
-def test_jellyfin_wizard_reports_existing_different_admin():
+def test_jellyfin_wizard_reports_existing_different_admin(make_env):
     class Session:
         def post(self, url, **kwargs):
             if url.endswith("/Users/AuthenticateByName"):

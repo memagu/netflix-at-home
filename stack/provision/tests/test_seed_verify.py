@@ -2,7 +2,6 @@ import os
 import zipfile
 
 import pytest
-from provision.config import Env
 from provision.je_plugin import sha256_file
 from provision.seed import seed
 from provision.verify import verify_static
@@ -25,27 +24,8 @@ def paths(tmp_path):
     return tmp_path / "config", tmp_path / "downloads", tmp_path / "media"
 
 
-@pytest.fixture
-def env():
-    return Env(
-        puid=1000,
-        pgid=1000,
-        admin_user="admin",
-        admin_password="secret",
-        admin_bind_addr="127.0.0.1",
-        qbit_webui_port=8080,
-        radarr_port=7878,
-        sonarr_port=8989,
-        bazarr_port=6767,
-        admin_url_base="http://localhost",
-        watch_url="http://watch",
-        requests_url="http://requests",
-        public_mode=False,
-        admin_local_bypass=False,
-    )
-
-
-def test_seed_without_je(paths, env):
+def test_seed_without_je(paths, make_env):
+    env = make_env()
     config, downloads, media = paths
     changes = seed(desired(False), env, config, downloads, media)
     assert len(changes) == 1
@@ -53,7 +33,8 @@ def test_seed_without_je(paths, env):
     assert (media / "movies").is_dir()
 
 
-def test_seed_with_je_is_idempotent(paths, env, tmp_path):
+def test_seed_with_je_is_idempotent(paths, make_env, tmp_path):
+    env = make_env()
     config, downloads, media = paths
     archive = tmp_path / "je.zip"
     with zipfile.ZipFile(archive, "w") as zf:
@@ -68,7 +49,8 @@ def test_seed_with_je_is_idempotent(paths, env, tmp_path):
     assert seed(cfg, env, config, downloads, media, fetch=fetch) == []
 
 
-def test_verify_reports_specific_problems(paths, env):
+def test_verify_reports_specific_problems(paths, make_env):
+    env = make_env()
     config, downloads, media = paths
     seed(desired(False), env, config, downloads, media)
     qbit_conf = config / "qbittorrent" / "qBittorrent" / "qBittorrent.conf"
@@ -81,7 +63,8 @@ def test_verify_reports_specific_problems(paths, env):
     assert any("missing runtime directory" in failure for failure in failures)
 
 
-def test_seed_chowns_root_owned_paths(monkeypatch, paths, env):
+def test_seed_chowns_root_owned_paths(monkeypatch, paths, make_env):
+    env = make_env()
     config, downloads, media = paths
     chowns = []
     monkeypatch.setattr(os, "geteuid", lambda: 0)

@@ -11,6 +11,14 @@ def api_headers(app: str) -> dict[str, str]:
     return {"X-Api-Key": read_api_key(app)}
 
 
+def field_values(resource: dict) -> dict:
+    return {
+        field["name"]: field.get("value")
+        for field in resource.get("fields", [])
+        if field.get("privacy") not in ("password", "apiKey")
+    }
+
+
 def login_works(root_url: str, username: str, password: str) -> bool:
     session = requests.Session()
     session.post(

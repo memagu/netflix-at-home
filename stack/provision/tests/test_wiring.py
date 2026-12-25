@@ -17,11 +17,6 @@ QBIT = {
 }
 
 
-class Env:
-    def __init__(self, bypass=False):
-        self.admin_local_bypass = bypass
-
-
 def test_qbit_preferences_for_ratio_and_unlimited():
     prefs = desired_preferences(QBIT)
     assert prefs["max_ratio_enabled"] is True
@@ -60,23 +55,17 @@ def test_seerr_server_payload():
     assert payload["activeDirectory"] == "/movies"
 
 
-def test_web_auth_expected_fields():
-    assert expected_web_auth(Env(), "radarr") == {
+def test_web_auth_expected_fields(make_env):
+    assert expected_web_auth(make_env(), "radarr") == {
         "authenticationMethod": "forms",
         "authenticationRequired": "enabled",
         "allowedHosts": "",
     }
-    assert expected_web_auth(Env(bypass=True), "radarr")["allowedHosts"] == (
+    assert expected_web_auth(make_env(admin_local_bypass=True), "radarr")["allowedHosts"] == (
         "radarr,localhost,127.0.0.1"
     )
 
 
-def test_je_link_mappings():
-    class E:
-        watch_url = "https://watch.example/"
-        admin_url_base = "http://homelab"
-        sonarr_port = 8989
-        radarr_port = 7878
-        bazarr_port = 6767
-
-    assert link_mappings({}, E())["Sonarr"] == "https://watch.example|http://homelab:8989"
+def test_je_link_mappings(make_env):
+    env = make_env(watch_url="https://watch.example/", admin_url_base="http://homelab")
+    assert link_mappings(env)["Sonarr"] == "https://watch.example|http://homelab:8989"

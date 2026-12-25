@@ -7,7 +7,7 @@ import copy
 import requests
 
 from .config import Env
-from .servarr import api_headers, ensure_web_auth
+from .servarr import api_headers, ensure_web_auth, field_values
 
 ARR_SERVICES = {
     "radarr": ("http://radarr:7878", "http://radarr:7878/api/v3"),
@@ -57,14 +57,6 @@ def _ensure_quality_profile(api_base: str, headers: dict, profiles: list[dict], 
 
 def _is_hd_or_uhd(name: str) -> bool:
     return "1080p" in name or "2160p" in name
-
-
-def field_values(resource: dict) -> dict:
-    return {
-        field["name"]: field.get("value")
-        for field in resource["fields"]
-        if field.get("privacy") not in ("password", "apiKey")
-    }
 
 
 def download_client_config(desired_app: dict, env: Env, app: str, schema: dict) -> dict:

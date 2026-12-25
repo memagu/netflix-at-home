@@ -51,7 +51,13 @@ def test_checksum_mismatch(tmp_path, cfg):
         install(jf, config, fetch=fetch_from(bad))
     assert not installed(jf, config)
 
-    assert install(jf, config, fetch=fetch_from(cfg[0]))
+
+def test_failed_upgrade_keeps_installed_version(tmp_path, cfg):
+    archive, config = cfg
+    jf = tmp_path / "jellyfin"
+    assert install(jf, config, fetch=fetch_from(archive))
+    bad = tmp_path / "bad.zip"
+    make_zip(bad, {"x.dll": b"x"})
     with pytest.raises(SeedError):
         install(jf, dict(config, version="1.2.4"), fetch=fetch_from(bad))
     assert installed(jf, config)
