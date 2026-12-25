@@ -36,15 +36,23 @@ Known caveats:
 cp .env.example .env
 # edit .env: PUID/PGID, passwords, and your reverse-proxy URLs (see below)
 docker compose up -d --build
-docker compose run --rm provision verify
+docker compose wait provision
+docker compose ps -a provision   # should say exited 0
 ```
+
+`provision` starts right after `seed`, configures Jellyfin first, then the rest
+of the stack, and runs verification at the end (`apply: ok`; exit 0). Don't open
+the Jellyfin setup wizard while it is running — wait for `provision` to exit 0.
+If you already created a wizard admin manually, either reset `config/jellyfin`
+or set `JELLYFIN_ADMIN_USER`/`JELLYFIN_ADMIN_PASSWORD` to that account.
 
 The `seed` and `provision` containers are one-shots: `seed` prepares runtime
 directories, qBittorrent credentials, and the pinned Jellyfin Enhanced plugin;
-`provision` waits for the apps to become healthy, then applies the API wiring.
-First boot takes a couple of minutes (image pulls, JE download, Prowlarr tests).
-Re-run `docker compose up -d --build` or `docker compose run --rm provision apply`
-after changing config.
+`provision` polls the apps and applies the API wiring. First boot takes a couple
+of minutes (image pulls, JE download, Prowlarr Cloudflare solves). Re-run
+`docker compose up -d --build` or `docker compose run --rm provision apply` after
+changing config; `docker compose run --rm provision verify` is an optional
+read-only check.
 
 ## Endpoints
 
@@ -101,7 +109,9 @@ your proxy runs on the same host.
 
 - **`.env`** — deployment only: PUID/PGID, TZ, bind addresses, host ports,
   public URLs, admin/qBittorrent credentials, optional fixed `SEERR_API_KEY`,
-  `PUBLIC_MODE`.
+  `PUBLIC_MODE`, and `DNS_PRIMARY`/`DNS_SECONDARY` for Prowlarr/FlareSolverr
+  (defaults `1.1.1.1`/`9.9.9.9`; many ISP resolvers block torrent sites — note
+  qBittorrent uses host networking and therefore the host's DNS).
 - **`stack/desired.toml`** — non-secret behaviour:
   - locale/metadata country and subtitle languages
   - Jellyfin server/library settings and Jellyfin Enhanced pin + toggles
@@ -131,12 +141,15 @@ Settings → Providers and enable it.
 ## Indexers
 
 Provisioning seeds the indexers in `stack/desired.toml` (The Pirate Bay, 1337x,
-EZTV, KickassTorrents, LimeTorrents, TorrentDownloads, Internet Archive, Knaben,
-RuTracker.org) and configures a FlareSolverr indexer proxy with tag `solver` for
-Cloudflare-protected ones. Seeding is **best effort**: failed/slow indexer tests
-log a warning and never abort the stack. RuTracker is semi-private and needs
-credentials; Cloudflare-protected sites may still fail through the solver.
-Indexers you add manually in Prowlarr are left untouched on re-apply.
+EZTV, KickassTorrents, LimeTorrents, TorrentDownloads, Knaben) and configures a
+FlareSolverr indexer proxy with tag `solver` for Cloudflare-protected ones.
+Seeding is **best effort**: failed/slow indexer tests log a warning and never
+abort the stack. Cloudflare-protected ones can take 15–60 s each (the provisioner
+waits up to 180 s and treats server-created indexers as success after a timeout).
+Internet Archive is omitted because archive.org currently drops Prowlarr's User
+Agent (upstream Prowlarr/Indexers#1178); RuTracker is omitted because automated
+login hits an image captcha. Indexers you add manually in Prowlarr are left
+untouched on re-apply.
 
 ## Updates and backups
 

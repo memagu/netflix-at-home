@@ -43,20 +43,6 @@ services:
     depends_on:
       seed:
         condition: service_completed_successfully
-      qbittorrent:
-        condition: service_healthy
-      prowlarr:
-        condition: service_healthy
-      radarr:
-        condition: service_healthy
-      sonarr:
-        condition: service_healthy
-      bazarr:
-        condition: service_healthy
-      jellyfin:
-        condition: service_healthy
-      seerr:
-        condition: service_healthy
     restart: "no"
 
   # Download client — host network for peer connectivity/IPv6 and no NAT layer.
@@ -85,6 +71,9 @@ services:
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
+    dns:
+      - ${DNS_PRIMARY:-1.1.1.1}
+      - ${DNS_SECONDARY:-9.9.9.9}
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -229,6 +218,9 @@ services:
 
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
+    dns:
+      - ${DNS_PRIMARY:-1.1.1.1}
+      - ${DNS_SECONDARY:-9.9.9.9}
     environment:
       TZ: ${TZ:-Europe/Stockholm}
       LOG_LEVEL: info

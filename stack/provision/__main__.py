@@ -43,6 +43,11 @@ def main() -> int:
         except Exception as exc:
             print(f"apply failed: {exc}", file=sys.stderr)
             return 1
+        failures = verify(desired, env)
+        if failures:
+            print("\n".join(f"FAIL: {f}" for f in failures), file=sys.stderr)
+            return 1
+        print("apply: ok")
         return 0
 
     failures = verify(desired, env)

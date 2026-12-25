@@ -73,7 +73,7 @@ sync_level = "fullSync"
 [solver]
 enabled = true
 tag = "solver"
-request_timeout = 60
+request_timeout = 90
 
 [[prowlarr.indexers]]
 id = "1337x"
@@ -95,17 +95,11 @@ id = "limetorrents"
 
 [[prowlarr.indexers]]
 id = "torrentdownloads"
+solver = true
 
-[[prowlarr.indexers]]
-id = "internetarchive"
-
-# Native Prowlarr definitions (not YAML); selected by schema name.
+# Native Prowlarr definition (not YAML); selected by schema name.
 [[prowlarr.indexers]]
 name = "Knaben"
-
-[[prowlarr.indexers]]
-name = "RuTracker.org"
-solver = true
 
 [seerr]
 application_title = "Netflix at Home"

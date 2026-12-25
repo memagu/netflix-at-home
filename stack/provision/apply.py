@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -14,6 +15,21 @@ from .config import Env
 
 CONFIG = Path("/config")
 JE_GUID = "f69e946a-4b3c-4e9a-8f0a-8d7c1b2c4d9b"
+
+
+def _wait_for(url: str, ready=(200,), timeout: float = 150) -> None:
+    deadline = time.monotonic() + timeout
+    last = "no response"
+    while time.monotonic() < deadline:
+        try:
+            response = requests.get(url, timeout=5)
+            if response.status_code in ready:
+                return
+            last = f"HTTP {response.status_code}"
+        except requests.RequestException as exc:
+            last = str(exc)
+        time.sleep(1)
+    raise RuntimeError(f"timed out waiting for {url}: {last}")
 
 
 def _api_key(app: str) -> str:
@@ -259,10 +275,17 @@ def apply_prowlarr(desired: dict, arr_info: dict) -> None:
             }
         )
         try:
-            requests.post(f"{base}/indexer", headers=headers, json=indexer, timeout=30).raise_for_status()
+            requests.post(f"{base}/indexer", headers=headers, json=indexer, timeout=180).raise_for_status()
             existing.add(indexer["name"])
         except requests.RequestException as exc:
-            print(f"warning: indexer {schema['name']} not added: {exc}")
+            created = {
+                i["name"]
+                for i in requests.get(f"{base}/indexer", headers=headers, timeout=15).json()
+            }
+            if indexer["name"] in created:
+                existing.add(indexer["name"])
+            else:
+                print(f"warning: indexer {schema['name']} not added: {exc}")
 
     requests.post(
         f"{base}/command",
@@ -278,6 +301,9 @@ def apply_jellyfin(desired: dict, env: Env) -> dict:
     public = session.get(f"{base}/System/Info/Public", timeout=15).json()
     locale = desired["locale"]
     jellyfin = desired["jellyfin"]
+    auth_headers = {
+        "Authorization": 'MediaBrowser Client="netflix-at-home-provisioner", Device="provisioner", DeviceId="provisioner", Version="1.0"'
+    }
     if not public["StartupWizardCompleted"]:
         session.post(
             f"{base}/Startup/Configuration",
@@ -289,12 +315,25 @@ def apply_jellyfin(desired: dict, env: Env) -> dict:
             },
             timeout=15,
         ).raise_for_status()
-        session.get(f"{base}/Startup/User", timeout=15)
-        session.post(
-            f"{base}/Startup/User",
-            json={"Name": env.jellyfin_admin_user, "Password": env.jellyfin_admin_password},
+        existing_admin = session.post(
+            f"{base}/Users/AuthenticateByName",
+            headers=auth_headers,
+            json={"Username": env.jellyfin_admin_user, "Pw": env.jellyfin_admin_password},
             timeout=15,
-        ).raise_for_status()
+        )
+        if existing_admin.status_code != 200:
+            session.get(f"{base}/Startup/User", timeout=15)
+            user = session.post(
+                f"{base}/Startup/User",
+                json={"Name": env.jellyfin_admin_user, "Password": env.jellyfin_admin_password},
+                timeout=15,
+            )
+            if user.status_code in (400, 403):
+                raise RuntimeError(
+                    "Jellyfin setup wizard already has a different admin account; "
+                    "reset config/jellyfin or set JELLYFIN_ADMIN_USER/PASSWORD to that account"
+                )
+            user.raise_for_status()
         session.post(
             f"{base}/Startup/RemoteAccess",
             json={
@@ -307,13 +346,14 @@ def apply_jellyfin(desired: dict, env: Env) -> dict:
 
     auth = session.post(
         f"{base}/Users/AuthenticateByName",
-        headers={
-            "Authorization": 'MediaBrowser Client="netflix-at-home-provisioner", Device="provisioner", DeviceId="provisioner", Version="1.0"'
-        },
+        headers=auth_headers,
         json={"Username": env.jellyfin_admin_user, "Pw": env.jellyfin_admin_password},
         timeout=15,
     )
-    auth.raise_for_status()
+    if auth.status_code != 200:
+        raise RuntimeError(
+            f"Jellyfin admin login failed (HTTP {auth.status_code}); check JELLYFIN_ADMIN_USER/PASSWORD"
+        )
     token = auth.json()["AccessToken"]
     headers = {"Authorization": f'MediaBrowser Token="{token}"'}
 
@@ -613,17 +653,32 @@ def apply_jellyfin_enhanced(desired: dict, env: Env, jellyfin_info: dict, arr_in
 
 
 def apply(desired: dict, env: Env) -> None:
-    apply_qbittorrent(desired, env)
-    print("applied qBittorrent")
-    arr_info = apply_arr(desired, env)
-    print("applied Radarr/Sonarr")
-    apply_prowlarr(desired, arr_info)
-    print("applied Prowlarr")
+    # Jellyfin setup runs first, as soon as the server is ready, to avoid racing
+    # with someone opening the web setup wizard.
+    _wait_for("http://jellyfin:8096/System/Info", ready=(200, 401))
     jellyfin_info = apply_jellyfin(desired, env)
     print("applied Jellyfin")
+
+    _wait_for(f"http://host.docker.internal:{env.qbit_webui_port}/")
+    apply_qbittorrent(desired, env)
+    print("applied qBittorrent")
+
+    _wait_for("http://radarr:7878/ping")
+    _wait_for("http://sonarr:8989/ping")
+    arr_info = apply_arr(desired, env)
+    print("applied Radarr/Sonarr")
+
+    _wait_for("http://seerr:5055/api/v1/settings/public")
     seerr_key = apply_seerr(desired, env, arr_info)
     print("applied Seerr")
-    apply_bazarr(desired, arr_info)
-    print("applied Bazarr")
+
     apply_jellyfin_enhanced(desired, env, jellyfin_info, arr_info, seerr_key)
     print("applied Jellyfin Enhanced")
+
+    _wait_for("http://bazarr:6767/api/system/ping")
+    apply_bazarr(desired, arr_info)
+    print("applied Bazarr")
+
+    _wait_for("http://prowlarr:9696/ping")
+    apply_prowlarr(desired, arr_info)
+    print("applied Prowlarr")
