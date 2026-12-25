@@ -97,6 +97,23 @@ id = "limetorrents"
 id = "torrentdownloads"
 solver = true
 
+[[prowlarr.indexers]]
+id = "torrentdownload"
+
+[[prowlarr.indexers]]
+id = "TorrentsCSV"
+
+[[prowlarr.indexers]]
+id = "extratorrent-st"
+solver = true
+
+[[prowlarr.indexers]]
+id = "uindex"
+solver = true
+
+[[prowlarr.indexers]]
+id = "nyaasi"
+
 # Native Prowlarr definition (not YAML); selected by schema name.
 [[prowlarr.indexers]]
 name = "Knaben"

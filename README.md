@@ -157,7 +157,8 @@ Settings → Providers and enable it.
 ## Indexers
 
 Provisioning seeds the indexers in `stack/desired.toml` (The Pirate Bay, 1337x,
-EZTV, KickassTorrents, LimeTorrents, TorrentDownloads, Knaben) and configures a
+EZTV, KickassTorrents, LimeTorrents, TorrentDownloads, TorrentDownload,
+TorrentsCSV, ExtraTorrent.st, Uindex, Nyaa.si for anime, Knaben) and configures a
 FlareSolverr indexer proxy with tag `solver` for Cloudflare-protected ones.
 Seeding is **best effort**: failed/slow indexer tests log a warning and never
 abort the stack. Cloudflare-protected ones can take 15–60 s each (the provisioner
