@@ -78,7 +78,7 @@ def test_setup_local_writes_config_and_starts_stack(tmp_path):
     log = tmp_path / "compose.log"
     env = fake_runtime(tmp_path, FAKE_COMPOSE_LOG=str(log))
 
-    result = run_setup(repo, env, "n\n\ny\n")
+    result = run_setup(repo, env, "n\n\n")
 
     assert result.returncode == 0, result.stderr
     env_file = repo / ".env"
@@ -91,7 +91,7 @@ def test_setup_local_writes_config_and_starts_stack(tmp_path):
     assert len(values["NAH_ADMIN_PASSWORD"]) == 32
     assert values["NAH_ADMIN_PASSWORD"] != "change-this-password"
     assert values["NAH_ADMIN_PASSWORD"] in result.stdout
-    assert result.stdout.count(values["NAH_ADMIN_PASSWORD"]) == 2
+    assert result.stdout.count(values["NAH_ADMIN_PASSWORD"]) == 1
     assert "Setup complete" in result.stdout
     calls = log.read_text().splitlines()
     assert "compose up -d --build" in calls
@@ -106,7 +106,7 @@ def test_setup_lan_uses_ip_and_custom_password(tmp_path):
     env = fake_runtime(tmp_path, FAKE_COMPOSE_LOG=str(log))
 
     password = "correct horse # battery"
-    result = run_setup(repo, env, f"y\n192.168.50.10\n{password}\n{password}\ny\n")
+    result = run_setup(repo, env, f"y\n192.168.50.10\n{password}\n{password}\n")
 
     assert result.returncode == 0, result.stderr
     values = read_env(repo / ".env")
@@ -115,7 +115,7 @@ def test_setup_lan_uses_ip_and_custom_password(tmp_path):
     assert values["NAH_WATCH_URL"] == "http://192.168.50.10:8096"
     assert values["NAH_REQUESTS_URL"] == "http://192.168.50.10:5055"
     assert values["NAH_ADMIN_PASSWORD"] == password
-    assert result.stdout.count(password) == 2
+    assert result.stdout.count(password) == 1
     calls = log.read_text().splitlines()
     assert "compose up -d --build" in calls
     assert "compose logs -f provisioner" in calls
@@ -129,11 +129,12 @@ def test_setup_reuses_existing_env_without_overwrite(tmp_path):
     log = tmp_path / "compose.log"
     env = fake_runtime(tmp_path, FAKE_COMPOSE_LOG=str(log))
 
-    result = run_setup(repo, env, "y\n")
+    result = run_setup(repo, env, "")
 
     assert result.returncode == 0, result.stderr
     assert env_file.read_text() == "KEEP=me\n"
     assert "already exists" in result.stdout
+    assert "Setup complete" in result.stdout
     calls = log.read_text().splitlines()
     assert "compose up -d --build" in calls
     assert "compose logs -f provisioner" in calls
@@ -198,27 +199,12 @@ exit 0
     assert not (repo / ".env").exists()
 
 
-def test_setup_can_skip_starting_stack(tmp_path):
-    repo = make_repo(tmp_path)
-    log = tmp_path / "compose.log"
-    env = fake_runtime(tmp_path, FAKE_COMPOSE_LOG=str(log))
-
-    result = run_setup(repo, env, "n\n\nn\n")
-
-    assert result.returncode == 0, result.stderr
-    values = read_env(repo / ".env")
-    assert values["NAH_WATCH_URL"] == "http://localhost:8096"
-    assert values["NAH_ADMIN_PASSWORD"] in result.stdout
-    assert "Not starting yet" in result.stdout
-    assert not log.exists()
-
-
 def test_setup_wait_failure_shows_logs_and_keeps_env(tmp_path):
     repo = make_repo(tmp_path)
     log = tmp_path / "compose.log"
     env = fake_runtime(tmp_path, FAKE_COMPOSE_LOG=str(log), FAKE_WAIT_FAIL="1")
 
-    result = run_setup(repo, env, "n\n\ny\n")
+    result = run_setup(repo, env, "n\n\n")
 
     assert result.returncode == 1
     assert "provisioning failed" in result.stderr
