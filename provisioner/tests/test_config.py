@@ -1,8 +1,7 @@
 from pathlib import Path
 
 import pytest
-
-from provision.config import ConfigError, load_desired, load_env
+from provisioner.config import ConfigError, load_desired, load_env
 
 DESIRED = """\
 [jellyfin_enhanced]
@@ -63,26 +62,26 @@ def env(monkeypatch):
         monkeypatch.setenv(key, value)
 
 
-def test_shipped_desired_toml_loads():
+def test_shipped_stack_toml_loads():
     root = Path(__file__).resolve().parents[2]
-    assert load_desired(root / "desired.toml")["jellyfin"]["libraries"]
+    assert load_desired(root / "stack.toml")["jellyfin"]["libraries"]
 
 
 def test_loads_valid_config(tmp_path):
-    path = tmp_path / "desired.toml"
+    path = tmp_path / "stack.toml"
     path.write_text(DESIRED)
     assert load_desired(path)["qbittorrent"]["save_path"] == "/downloads"
 
 
 def test_missing_section(tmp_path):
-    path = tmp_path / "desired.toml"
+    path = tmp_path / "stack.toml"
     path.write_text("[jellyfin_enhanced]\nenabled = false\n")
     with pytest.raises(ConfigError):
         load_desired(path)
 
 
 def test_je_requires_pin_fields(tmp_path):
-    path = tmp_path / "desired.toml"
+    path = tmp_path / "stack.toml"
     path.write_text(DESIRED.replace('sha256 = "aaaa"', 'sha256 = ""'))
     with pytest.raises(ConfigError):
         load_desired(path)

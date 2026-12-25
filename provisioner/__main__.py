@@ -14,15 +14,13 @@ from .verify import verify
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="provision")
+    parser = argparse.ArgumentParser(prog="provisioner")
     parser.add_argument("command", choices=("seed", "apply", "verify"))
-    parser.add_argument(
-        "--desired", default=os.environ.get("NAH_DESIRED_TOML", "/app/desired.toml")
-    )
+    parser.add_argument("--stack", default=os.environ.get("NAH_STACK_TOML", "/app/stack.toml"))
     args = parser.parse_args()
 
     try:
-        desired = load_desired(args.desired)
+        desired = load_desired(args.stack)
         env = load_env()
     except ConfigError as exc:
         print(f"config error: {exc}", file=sys.stderr)

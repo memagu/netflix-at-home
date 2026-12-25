@@ -19,7 +19,7 @@ x-provision-env: &provision-env
 services:
   # One-shot pre-start: runtime dirs/ownership, qBittorrent credentials, pinned JE plugin.
   seed:
-    build: ./provision
+    build: ./provisioner
     command: ["seed"]
     environment:
       <<: *provision-env
@@ -27,12 +27,12 @@ services:
       - ./data/config:/config
       - ./data/downloads:/downloads
       - ./data/media:/media
-      - ./desired.toml:/app/desired.toml:ro
+      - ./stack.toml:/app/stack.toml:ro
     restart: "no"
 
   # One-shot API wiring once the apps are healthy.
-  provision:
-    build: ./provision
+  provisioner:
+    build: ./provisioner
     command: ["apply"]
     user: "${PUID:-1000}:${PGID:-1000}"
     environment:
@@ -41,7 +41,7 @@ services:
       - ./data/config:/config:ro
       - ./data/downloads:/downloads:ro
       - ./data/media:/media:ro
-      - ./desired.toml:/app/desired.toml:ro
+      - ./stack.toml:/app/stack.toml:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

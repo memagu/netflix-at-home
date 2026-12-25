@@ -1,5 +1,5 @@
 <p align="center" justify="center">
-    <img src="./netflix-at-home.png">
+    <img src="./assets/netflix-at-home.png">
 </p>
 
 # netflix-at-home
@@ -25,14 +25,14 @@ pinned; runtime state lives in gitignored `data/`.
 install -m 600 .env.example .env
 # edit .env: PUID/PGID, TZ, NAH_ADMIN_PASSWORD (reverse proxy/public mode optional)
 docker compose up -d --build
-docker compose wait provision    # exit 0 means apply + verify passed
+docker compose wait provisioner  # exit 0 means apply + verify passed
 ```
 
 Provisioning takes a couple of minutes on first boot (pulls, JE download,
 Cloudflare solves). Don't open the Jellyfin setup wizard while it runs; wait for
-`provision` to exit 0 (logs: `docker compose logs provision`). `seed` and
-`provision` are one-shots. After config changes run
-`docker compose run --rm provision apply` (it verifies automatically; `verify` is
+`provisioner` to exit 0 (logs: `docker compose logs provisioner`). `seed` and
+`provisioner` are one-shots. After config changes run
+`docker compose run --rm provisioner apply` (it verifies automatically; `verify` is
 also available read-only). Set credentials before first boot: arr/qBittorrent/
 Bazarr credentials reconcile on apply; the Jellyfin admin password is
 first-boot-only (reset `data/config/jellyfin` or change it in Jellyfin).
@@ -60,12 +60,12 @@ as local.
   qBittorrent all use the host's DNS; if your resolver blocks tracker domains,
   fix DNS on the host/router (or use a VPN, see issue #4).
   `NAH_PUBLIC_MODE=true` requires a strong non-default password.
-- **`desired.toml`** — behaviour: locale/subtitle languages, JE pin and
+- **`stack.toml`** — behaviour: locale/subtitle languages, JE pin and
   toggles, qBittorrent seed ratio (`1.2` then stop) and paths, Radarr/Sonarr
   roots and `HD+` quality profile (1080p+2160p, upgrades on), Prowlarr sync and
   indexers, Seerr auto-approve.
-- Re-apply with `docker compose up -d --build` or `provision apply`; verification
-  runs automatically and `verify` is available read-only.
+- Re-apply with `docker compose up -d --build` (or `docker compose run --rm provisioner apply`);
+  verification runs automatically and `verify` is available read-only.
 
 ## Indexers, subtitles, playback
 
@@ -86,7 +86,7 @@ Only Jellyfin and Seerr belong behind your existing reverse proxy. Route
 `requests.<domain>` → `http://127.0.0.1:5055`; set `NAH_WATCH_URL`,
 `NAH_REQUESTS_URL` to those exact URLs and `NAH_PUBLIC_MODE=true`. Keep admin
 ports off the proxy and add the proxy IP to Jellyfin's Known Proxies if clients
-appear as the proxy IP. `NAH_PUBLIC_BIND_ADDR` defaults to `127.0.0.1`; use
+appear as the proxy IP. `NAH_ADMIN_BIND_ADDR` defaults to `127.0.0.1`; use
 `0.0.0.0` or a LAN IP for direct LAN access.
 
 Create one Jellyfin account per household member; they sign in to Seerr with the
@@ -97,7 +97,7 @@ clients from [jellyfin.org/downloads](https://jellyfin.org/downloads/).
 ## Updates and development
 
 Pull/update pinned image tags in `compose.yaml` and the JE pin in
-`desired.toml`, then `docker compose pull && docker compose up -d --build`
-and confirm `provision` exits 0. Back up `data/config/`, `data/media/`, `.env`,
-and `desired.toml` (`data/downloads/` is transient). Provisioner tests: `cd
-provision && uv run pytest && uv run ruff check .`.
+`stack.toml`, then `docker compose pull && docker compose up -d --build`
+and confirm `provisioner` exits 0. Back up `data/config/`, `data/media/`, `.env`,
+and `stack.toml` (`data/downloads/` is transient). Provisioner tests: `cd
+provisioner && uv run pytest && uv run ruff check .`.

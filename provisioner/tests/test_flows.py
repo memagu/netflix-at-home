@@ -2,8 +2,8 @@ import json
 
 import pytest
 import requests
-from provision import apply as provision_apply
-from provision.services import bazarr, jellyfin, prowlarr, seerr, servarr
+from provisioner import apply as provision_apply
+from provisioner.services import bazarr, jellyfin, prowlarr, seerr, servarr
 
 
 class Response:
@@ -237,8 +237,8 @@ def test_jellyfin_wizard_reports_existing_different_admin(make_env):
 
 
 def test_prowlarr_verify_reports_missing_indexer(monkeypatch, make_env):
-    from provision.config import ARR
-    from provision.services.prowlarr import _application_payload
+    from provisioner.config import ARR
+    from provisioner.services.prowlarr import _application_payload
 
     monkeypatch.setattr(prowlarr, "web_auth_problems", lambda *args: [])
     monkeypatch.setattr(prowlarr, "api_headers", lambda app: {})

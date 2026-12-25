@@ -2,10 +2,9 @@ import os
 import zipfile
 
 import pytest
-
-from provision.seed import seed
-from provision.seed.je_plugin import sha256_file
-from provision.verify import verify_static
+from provisioner.seed import seed
+from provisioner.seed.je_plugin import sha256_file
+from provisioner.verify import verify_static
 
 
 def desired(enabled, sha="0" * 64):

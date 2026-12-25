@@ -1,11 +1,11 @@
-from provision.config import RADARR
-from provision.services import servarr
-from provision.services.arr import _ensure_download_client, download_client_config
-from provision.services.jellyfin_enhanced import link_mappings
-from provision.services.prowlarr import match_indexer_schema
-from provision.services.qbittorrent import desired_preferences, preference_diff
-from provision.services.seerr import _server_payload, desired_permissions
-from provision.services.servarr import expected_web_auth
+from provisioner.config import RADARR
+from provisioner.services import servarr
+from provisioner.services.arr import _ensure_download_client, download_client_config
+from provisioner.services.jellyfin_enhanced import link_mappings
+from provisioner.services.prowlarr import match_indexer_schema
+from provisioner.services.qbittorrent import desired_preferences, preference_diff
+from provisioner.services.seerr import _server_payload, desired_permissions
+from provisioner.services.servarr import expected_web_auth
 
 QBIT = {
     "save_path": "/downloads/",
@@ -121,11 +121,11 @@ def test_download_client_password_rotation_updates_existing(monkeypatch, make_en
     }
     puts = []
     monkeypatch.setattr(
-        "provision.services.arr.requests.get",
+        "provisioner.services.arr.requests.get",
         lambda *args, **kwargs: type("R", (), {"json": lambda self: [existing]})(),
     )
     monkeypatch.setattr(
-        "provision.services.arr.requests.put",
+        "provisioner.services.arr.requests.put",
         lambda url, headers=None, json=None, **kwargs: (
             puts.append((url, json)) or type("R", (), {"raise_for_status": lambda self: None})()
         ),

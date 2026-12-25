@@ -1,6 +1,5 @@
 import pytest
-
-from provision.config import Env
+from provisioner.config import Env
 
 
 @pytest.fixture
