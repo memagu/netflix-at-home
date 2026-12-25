@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+
 from provision.config import ConfigError, load_desired, load_env
 
 DESIRED = """\

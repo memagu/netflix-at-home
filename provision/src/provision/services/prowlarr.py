@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import copy
+import time
 
 import requests
 
 from ..config import ARR, FLARESOLVERR, PROWLARR, Env, Service, read_api_key
 from .servarr import api_headers, ensure_web_auth, field_values, web_auth_problems
+
+INDEXER_TIMEOUT = 60
 
 
 def match_indexer_schema(schemas: list[dict], entry: dict) -> dict | None:
@@ -126,10 +129,22 @@ def _update_indexer(current: dict, tags: list[int], headers: dict) -> None:
             f"{PROWLARR.api_url}/indexer/{current['id']}",
             headers=headers,
             json=current,
-            timeout=180,
+            timeout=INDEXER_TIMEOUT,
         ).raise_for_status()
     except requests.RequestException as exc:
         print(f"warning: indexer {current['name']} not updated: {exc}")
+
+
+def _created_indexer_names(headers: dict) -> set[str]:
+    try:
+        return {
+            item["name"]
+            for item in requests.get(
+                f"{PROWLARR.api_url}/indexer", headers=headers, timeout=15
+            ).json()
+        }
+    except requests.RequestException:
+        return set()
 
 
 def _create_indexer(schema: dict, profile_id: int, tags: list[int], headers: dict) -> bool:
@@ -142,25 +157,24 @@ def _create_indexer(schema: dict, profile_id: int, tags: list[int], headers: dic
             "tags": tags,
         }
     )
-    try:
-        requests.post(
-            f"{PROWLARR.api_url}/indexer", headers=headers, json=indexer, timeout=180
-        ).raise_for_status()
-        return True
-    except requests.RequestException as exc:
+    last_error = None
+    for attempt in range(2):
         try:
-            created = {
-                item["name"]
-                for item in requests.get(
-                    f"{PROWLARR.api_url}/indexer", headers=headers, timeout=15
-                ).json()
-            }
-        except requests.RequestException:
-            created = set()
-        if indexer["name"] in created:
+            requests.post(
+                f"{PROWLARR.api_url}/indexer",
+                headers=headers,
+                json=indexer,
+                timeout=INDEXER_TIMEOUT,
+            ).raise_for_status()
             return True
-        print(f"warning: indexer {schema['name']} not added: {exc}")
-        return False
+        except requests.RequestException as exc:
+            last_error = exc
+            if indexer["name"] in _created_indexer_names(headers):
+                return True
+            if attempt == 0:
+                time.sleep(1)
+    print(f"warning: indexer {schema['name']} not added: {last_error}")
+    return False
 
 
 def _ensure_indexers(desired: dict, headers: dict, solver_tag: int | None) -> None:
@@ -257,22 +271,29 @@ def verify(desired: dict, env: Env) -> list[str]:
             ):
                 failures.append("prowlarr: FlareSolverr proxy differs from desired state")
 
-    indexer_schemas = requests.get(
-        f"{PROWLARR.api_url}/indexer/schema", headers=headers, timeout=15
-    ).json()
+    return failures
+
+
+def indexer_warnings(desired: dict, env: Env) -> list[str]:
+    headers = api_headers("prowlarr")
+    warnings = []
+    schemas = requests.get(f"{PROWLARR.api_url}/indexer/schema", headers=headers, timeout=15).json()
     indexers = {
         item["name"]: item
         for item in requests.get(f"{PROWLARR.api_url}/indexer", headers=headers, timeout=15).json()
     }
+    solver_tag = (
+        _solver_tag_id(headers, desired["solver"]["tag"]) if desired["solver"]["enabled"] else None
+    )
     for entry in desired["prowlarr"]["indexers"]:
-        schema = match_indexer_schema(indexer_schemas, entry)
+        schema = match_indexer_schema(schemas, entry)
         if schema is None:
-            failures.append(f"prowlarr: indexer schema missing for {entry}")
+            warnings.append(f"prowlarr: indexer schema missing for {entry}")
             continue
         current = indexers.get(schema["name"])
         expected_tags = [solver_tag] if entry.get("solver") and solver_tag else []
         if current is None:
-            failures.append(f"prowlarr: indexer {schema['name']} missing")
+            warnings.append(f"prowlarr: indexer {schema['name']} missing")
         elif not current.get("enable") or current.get("tags") != expected_tags:
-            failures.append(f"prowlarr: indexer {schema['name']} differs from desired state")
-    return failures
+            warnings.append(f"prowlarr: indexer {schema['name']} differs from desired state")
+    return warnings

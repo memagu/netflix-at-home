@@ -44,7 +44,9 @@ def main() -> int:
             print(f"apply failed: {exc}", file=sys.stderr)
             return 1
 
-    failures = verify(desired, env)
+    failures, warnings = verify(desired, env)
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures), file=sys.stderr)
         return 1

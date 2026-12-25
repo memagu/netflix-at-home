@@ -270,5 +270,17 @@ def test_prowlarr_verify_reports_missing_indexer(monkeypatch, make_env):
         "prowlarr": {"sync_level": "fullSync", "indexers": [{"id": "1337x"}]},
         "solver": {"enabled": False},
     }
-    failures = prowlarr.verify(desired, make_env())
-    assert any("indexer 1337x missing" in failure for failure in failures)
+    warnings = prowlarr.indexer_warnings(desired, make_env())
+    assert any("indexer 1337x missing" in warning for warning in warnings)
+
+
+def test_create_indexer_warns_after_retry(monkeypatch, capsys):
+    monkeypatch.setattr(
+        prowlarr.requests,
+        "post",
+        lambda *args, **kwargs: (_ for _ in ()).throw(requests.Timeout("slow")),
+    )
+    monkeypatch.setattr(prowlarr.requests, "get", lambda *args, **kwargs: Response([]))
+    monkeypatch.setattr(prowlarr.time, "sleep", lambda _: None)
+    assert not prowlarr._create_indexer({"name": "Slow", "definitionName": "slow"}, 1, [], {})
+    assert "warning: indexer Slow not added" in capsys.readouterr().out

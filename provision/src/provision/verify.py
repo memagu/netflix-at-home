@@ -30,8 +30,9 @@ def verify_static(
     return failures
 
 
-def verify(desired: dict, env: Env) -> list[str]:
+def verify(desired: dict, env: Env) -> tuple[list[str], list[str]]:
     failures = verify_static(desired, env)
+    warnings: list[str] = []
     checks = (
         ("qBittorrent", qbittorrent.verify),
         ("Radarr/Sonarr", arr.verify),
@@ -46,4 +47,8 @@ def verify(desired: dict, env: Env) -> list[str]:
             failures.extend(check(desired, env))
         except Exception as exc:  # noqa: BLE001 - report each service failure
             failures.append(f"{label}: {exc}")
-    return failures
+    try:
+        warnings.extend(prowlarr.indexer_warnings(desired, env))
+    except Exception as exc:  # noqa: BLE001 - indexers are best-effort
+        warnings.append(f"prowlarr indexer check: {exc}")
+    return failures, warnings

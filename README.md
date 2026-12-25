@@ -70,10 +70,10 @@ as local.
 ## Indexers, subtitles, playback
 
 - 12 public indexers are seeded (incl. Nyaa.si for anime; no adult indexers).
-  FlareSolverr handles Cloudflare-protected sites; a missing/failed indexer is
-  reported and makes apply/verify exit non-zero (remove it from `desired.toml`
-  or fix DNS/credentials). Add private trackers (e.g. Swedish/Nordic ones)
-  manually in Prowlarr; re-apply never removes them.
+  FlareSolverr handles Cloudflare-protected sites. Missing/failed indexers are
+  retried briefly, then logged as warnings without failing apply. Add private
+  trackers (e.g. Swedish/Nordic ones) manually in Prowlarr; re-apply never
+  removes them.
 - Bazarr has an EN and SV profile wired; add your OpenSubtitles.com account under
   Bazarr → Settings → Providers.
 - Hardware transcoding is not provisioned; configure it in Jellyfin → Dashboard →
