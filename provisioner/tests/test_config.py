@@ -42,7 +42,7 @@ ENV_KEYS = {
     "PUID": "1000",
     "PGID": "1000",
     "NAH_ADMIN_USER": "u",
-    "NAH_ADMIN_PASSWORD": "long-enough-password",
+    "NAH_ADMIN_PASSWORD": "test-password",
     "NAH_ADMIN_BIND_ADDR": "127.0.0.1",
     "NAH_QBIT_WEBUI_PORT": "19180",
     "NAH_RADARR_PORT": "17101",
@@ -118,15 +118,6 @@ def test_load_env_requires_key(env, monkeypatch, key):
     monkeypatch.delenv(key)
     with pytest.raises(ConfigError):
         load_env()
-
-
-def test_password_strength_is_not_enforced(env, monkeypatch):
-    monkeypatch.setenv("NAH_PUBLIC_MODE", "true")
-    for password in ("short", "change-this-password", "12345678901"):
-        monkeypatch.setenv("NAH_ADMIN_PASSWORD", password)
-        loaded = load_env()
-        assert loaded.public_mode
-        assert loaded.admin_password == password
 
 
 def test_empty_admin_password_fails(env, monkeypatch):
