@@ -56,10 +56,10 @@ as local.
 
 ## Configuration
 
-- **`.env`** — deployment values; see `.env.example`. DNS override
-  (`NAH_DNS_PRIMARY`/`NAH_DNS_SECONDARY`) applies to Prowlarr and FlareSolverr;
-  qBittorrent uses host DNS. `NAH_PUBLIC_MODE=true` requires a strong non-default
-  password.
+- **`.env`** — deployment values; see `.env.example`. Prowlarr, FlareSolverr and
+  qBittorrent all use the host's DNS; if your resolver blocks tracker domains,
+  fix DNS on the host/router (or use a VPN, see issue #4).
+  `NAH_PUBLIC_MODE=true` requires a strong non-default password.
 - **`stack/desired.toml`** — behaviour: locale/subtitle languages, JE pin and
   toggles, qBittorrent seed ratio (`1.2` then stop) and paths, Radarr/Sonarr
   roots and `HD+` quality profile (1080p+2160p, upgrades on), Prowlarr sync and

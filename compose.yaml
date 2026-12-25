@@ -75,9 +75,6 @@ services:
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
-    dns:
-      - ${NAH_DNS_PRIMARY:-1.1.1.1}
-      - ${NAH_DNS_SECONDARY:-9.9.9.9}
     depends_on:
       seed:
         condition: service_completed_successfully
@@ -222,9 +219,6 @@ services:
 
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
-    dns:
-      - ${NAH_DNS_PRIMARY:-1.1.1.1}
-      - ${NAH_DNS_SECONDARY:-9.9.9.9}
     environment:
       TZ: ${TZ:-Europe/Stockholm}
       LOG_LEVEL: info
