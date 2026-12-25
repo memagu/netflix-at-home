@@ -198,12 +198,28 @@ trap - EXIT
 printf '\n%s\n\n' "Configuration written to .env"
 printf 'Jellyfin: %s\n' "$watch_url"
 printf 'Seerr:    %s\n' "$requests_url"
-printf 'Admin user: %s\n' "$admin_user"
+printf 'Admin username: %s\n' "$admin_user"
+printf 'Admin password: %s\n' "$password"
 if (( generated_password )); then
-  printf 'Admin password: %s (generated; saved in .env)\n' "$password"
+  printf '%s\n' "(generated; saved in .env)"
 else
-  printf '%s\n' "Admin password: the one you entered (saved in .env)"
+  printf '%s\n' "(saved in .env)"
 fi
 
-start_stack
-printf '\n%s\n' "Setup complete. Open Jellyfin at ${watch_url}"
+printf '\n%s' "Start the stack now and wait for setup? [Y/n] "
+read -r start_answer || true
+case "${start_answer:-y}" in
+  [Yy]* )
+    start_stack
+    printf '\n%s\n' "Setup complete"
+    printf 'Jellyfin: %s\n' "$watch_url"
+    printf 'Seerr:    %s\n' "$requests_url"
+    printf 'Admin username: %s\n' "$admin_user"
+    printf 'Admin password: %s\n' "$password"
+    ;;
+  * )
+    printf '\n%s\n' "Not starting yet. Start later with:"
+    printf '  %s up -d --build\n  %s wait provisioner\n' \
+      "${COMPOSE[*]}" "${COMPOSE[*]}"
+    ;;
+esac
