@@ -10,8 +10,10 @@ the JE plugin are pinned; runtime state lives in gitignored `config/`.
 
 ## Requirements
 
-- Linux with Docker Engine + Compose v2 (rootful Podman with the compose
-  provider works too).
+- Linux with Docker Engine + Compose v2 (rootful Podman works too). On Windows,
+  use Docker Desktop with the WSL 2 backend, enable host networking under
+  Settings → Resources → Network, and clone the repo inside WSL 2 (avoid SQLite
+  config on Windows mounts).
 - Free ports: 8080 (qBittorrent), 8096/5055 (Jellyfin/Seerr), 7878, 8989, 9696,
   6767 (admin apps).
 - qBittorrent uses host networking for torrent performance, so its WebUI listens
