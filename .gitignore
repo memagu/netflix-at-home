@@ -1,6 +1,4 @@
-config/
-downloads/
-media/
+data/
 .env
 __pycache__/
 *.pyc

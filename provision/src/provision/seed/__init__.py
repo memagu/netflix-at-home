@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from ..config import CONFIG_DIR, DOWNLOADS_DIR, MEDIA_DIR, Env, runtime_dirs
 from . import je_plugin, qbit_config
-from .config import CONFIG_DIR, DOWNLOADS_DIR, MEDIA_DIR, Env, runtime_dirs
 
 
 def _chown_tree(path: Path, env: Env) -> None:

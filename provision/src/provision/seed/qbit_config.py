@@ -11,7 +11,7 @@ import os
 import re
 from pathlib import Path
 
-from .config import CONFIG_DIR
+from ..config import CONFIG_DIR
 
 STORED_RE = re.compile(r'^"?@ByteArray\(([^:]+):([^)]+)\)"?$')
 

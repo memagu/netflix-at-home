@@ -6,7 +6,7 @@
 
 A preconfigured, config-as-code movie/TV stack: Jellyfin + Jellyfin Enhanced,
 Seerr, Radarr/Sonarr/Prowlarr/qBittorrent, Bazarr. Images and the JE plugin are
-pinned; runtime state lives in gitignored `config/`.
+pinned; runtime state lives in gitignored `data/`.
 
 ## Requirements
 
@@ -35,7 +35,7 @@ Cloudflare solves). Don't open the Jellyfin setup wizard while it runs; wait for
 `docker compose run --rm provision apply` (it verifies automatically; `verify` is
 also available read-only). Set credentials before first boot: arr/qBittorrent/
 Bazarr credentials reconcile on apply; the Jellyfin admin password is
-first-boot-only (reset `config/jellyfin` or change it in Jellyfin).
+first-boot-only (reset `data/config/jellyfin` or change it in Jellyfin).
 
 ## Endpoints and credentials
 
@@ -98,6 +98,6 @@ clients from [jellyfin.org/downloads](https://jellyfin.org/downloads/).
 
 Pull/update pinned image tags in `compose.yaml` and the JE pin in
 `desired.toml`, then `docker compose pull && docker compose up -d --build`
-and confirm `provision` exits 0. Back up `config/`, `.env`, and
-`desired.toml`. Provisioner tests: `cd provision && uv run pytest &&
-uv run ruff check .`.
+and confirm `provision` exits 0. Back up `data/config/`, `data/media/`, `.env`,
+and `desired.toml` (`data/downloads/` is transient). Provisioner tests: `cd
+provision && uv run pytest && uv run ruff check .`.

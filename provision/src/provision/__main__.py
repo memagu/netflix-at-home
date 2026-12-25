@@ -8,8 +8,8 @@ import sys
 
 from .apply import apply
 from .config import ConfigError, load_desired, load_env
-from .je_plugin import SeedError
 from .seed import seed
+from .seed.je_plugin import SeedError
 from .verify import verify
 
 

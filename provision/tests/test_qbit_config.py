@@ -1,7 +1,7 @@
 import configparser
 import stat
 
-from provision.qbit_config import (
+from provision.seed.qbit_config import (
     credentials_match,
     hash_password,
     password_matches,

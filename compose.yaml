@@ -24,9 +24,9 @@ services:
     environment:
       <<: *provision-env
     volumes:
-      - ./config:/config
-      - ./downloads:/downloads
-      - ./media:/media
+      - ./data/config:/config
+      - ./data/downloads:/downloads
+      - ./data/media:/media
       - ./desired.toml:/app/desired.toml:ro
     restart: "no"
 
@@ -38,9 +38,9 @@ services:
     environment:
       <<: *provision-env
     volumes:
-      - ./config:/config:ro
-      - ./downloads:/downloads:ro
-      - ./media:/media:ro
+      - ./data/config:/config:ro
+      - ./data/downloads:/downloads:ro
+      - ./data/media:/media:ro
       - ./desired.toml:/app/desired.toml:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -63,8 +63,8 @@ services:
       WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:-8080}
       TORRENTING_PORT: ${NAH_QBIT_TORRENT_PORT:-6881}
     volumes:
-      - ./config/qbittorrent:/config
-      - ./downloads:/downloads
+      - ./data/config/qbittorrent:/config
+      - ./data/downloads:/downloads
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${NAH_QBIT_WEBUI_PORT:-8080}/ >/dev/null || exit 1"]
@@ -83,7 +83,7 @@ services:
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Stockholm}
     volumes:
-      - ./config/prowlarr:/config
+      - ./data/config/prowlarr:/config
     ports:
       - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_PROWLARR_PORT:-9696}:9696"
     restart: unless-stopped
@@ -104,9 +104,9 @@ services:
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Stockholm}
     volumes:
-      - ./config/radarr:/config
-      - ./media/movies:/movies
-      - ./downloads:/downloads
+      - ./data/config/radarr:/config
+      - ./data/media/movies:/movies
+      - ./data/downloads:/downloads
     ports:
       - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_RADARR_PORT:-7878}:7878"
     extra_hosts:
@@ -129,9 +129,9 @@ services:
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Stockholm}
     volumes:
-      - ./config/sonarr:/config
-      - ./media/shows:/shows
-      - ./downloads:/downloads
+      - ./data/config/sonarr:/config
+      - ./data/media/shows:/shows
+      - ./data/downloads:/downloads
     ports:
       - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_SONARR_PORT:-8989}:8989"
     extra_hosts:
@@ -154,9 +154,9 @@ services:
       PGID: ${PGID:-1000}
       TZ: ${TZ:-Europe/Stockholm}
     volumes:
-      - ./config/bazarr:/config
-      - ./media/movies:/movies
-      - ./media/shows:/shows
+      - ./data/config/bazarr:/config
+      - ./data/media/movies:/movies
+      - ./data/media/shows:/shows
     ports:
       - "${NAH_ADMIN_BIND_ADDR:-127.0.0.1}:${NAH_BAZARR_PORT:-6767}:6767"
     restart: unless-stopped
@@ -178,8 +178,8 @@ services:
       TZ: ${TZ:-Europe/Stockholm}
       JELLYFIN_PublishedServerUrl: ${NAH_WATCH_URL:-http://localhost:8096}
     volumes:
-      - ./config/jellyfin:/config
-      - ./media:/media
+      - ./data/config/jellyfin:/config
+      - ./data/media:/media
     ports:
       - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_JELLYFIN_PORT:-8096}:8096"
     restart: unless-stopped
@@ -201,7 +201,7 @@ services:
       TZ: ${TZ:-Europe/Stockholm}
       PORT: 5055
     volumes:
-      - ./config/seerr:/app/config
+      - ./data/config/seerr:/app/config
     ports:
       - "${NAH_PUBLIC_BIND_ADDR:-127.0.0.1}:${NAH_SEERR_PORT:-5055}:5055"
     security_opt:

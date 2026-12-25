@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from . import je_plugin
 from .config import CONFIG_DIR, DOWNLOADS_DIR, MEDIA_DIR, Env, runtime_dirs
+from .seed import je_plugin, qbit_config
 from .services import arr, bazarr, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
 
 
@@ -14,8 +14,6 @@ def verify_static(
     downloads_dir=DOWNLOADS_DIR,
     media_dir=MEDIA_DIR,
 ) -> list[str]:
-    from . import qbit_config
-
     failures = [
         f"missing runtime directory: {path}"
         for path in runtime_dirs(config_dir, downloads_dir, media_dir)
