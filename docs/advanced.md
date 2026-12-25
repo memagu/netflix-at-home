@@ -10,6 +10,8 @@
   Radarr/Sonarr roots and `HD+` quality profile (1080p + 2160p, upgrades enabled),
   Prowlarr sync and indexers, Seerr auto-approve.
 
+Change the timezone in `.env` (`TZ`) and apply with `docker compose up -d`.
+
 After editing either file, run:
 
 ```bash
@@ -74,6 +76,18 @@ as local.
 - Back up `data/config/`, `data/media/`, `.env`, and `stack.toml` (`data/downloads/` is
   transient). `data/` is gitignored runtime state.
 - Reset everything (destructive): `docker compose down` and remove `data/`.
+
+## Troubleshooting
+
+- **`./setup` reports Docker/Podman or Compose missing:** install the linked tool,
+  start Docker Desktop/Engine if prompted, then rerun `./setup`.
+- **Can't connect from a TV/phone:** rerun `./setup` and choose LAN access; use the URL
+  with your computer's LAN IP, not `localhost`. Allow the printed ports in your firewall.
+- **Port already in use:** change the matching `NAH_*_PORT` in `.env`; if it is Jellyfin
+  or Seerr, also update `NAH_WATCH_URL` / `NAH_REQUESTS_URL`, then re-apply.
+- **Subtitles missing:** add your OpenSubtitles.com account in Bazarr.
+- **Tracker/indexer warnings:** usually host DNS or network blocking trackers; see the
+  DNS section above.
 
 ## Development
 
