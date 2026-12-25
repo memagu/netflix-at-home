@@ -17,7 +17,7 @@ x-internal-ports:
 x-provision-env: &provision-env
   <<: *app-env
   NAH_ADMIN_USER: ${NAH_ADMIN_USER:?}
-  NAH_ADMIN_PASSWORD: "${NAH_ADMIN_PASSWORD:?run ./setup or set NAH_ADMIN_PASSWORD in .env}"
+  NAH_ADMIN_PASSWORD: "${NAH_ADMIN_PASSWORD:?copy .env.example to .env and set NAH_ADMIN_PASSWORD}"
   NAH_ADMIN_BIND_ADDR: ${NAH_ADMIN_BIND_ADDR:?}
   NAH_QBIT_WEBUI_PORT: ${NAH_QBIT_WEBUI_PORT:?}
   NAH_RADARR_PORT: ${NAH_RADARR_PORT:?}

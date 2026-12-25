@@ -2,8 +2,8 @@
 
 ## Configuration files
 
-- **`.env`** — required deployment config created by `./setup`: `PUID`/`PGID`, `TZ`,
-  host ports, bind addresses, browser URLs, admin credentials, `NAH_PUBLIC_MODE`,
+- **`.env`** — required deployment config (copy `.env.example` to `.env`): `PUID`/`PGID`,
+  `TZ`, host ports, bind addresses, browser URLs, admin credentials, `NAH_PUBLIC_MODE`,
   `NAH_ADMIN_LOCAL_BYPASS`. `.env.example` documents the defaults.
 - **`stack.toml`** — behaviour applied by the provisioner: locale/subtitle languages,
   Jellyfin Enhanced pin and toggles, qBittorrent seed ratio (`1.2` -> stop) and paths,
@@ -79,12 +79,14 @@ as local.
 
 ## Troubleshooting
 
-- **`./setup` reports Docker/Podman or Compose missing:** install the linked tool,
-  start Docker Desktop/Engine if prompted, then rerun `./setup`.
-- **Can't connect from a TV/phone:** rerun `./setup` and choose LAN access; use the URL
-  with your computer's LAN IP, not `localhost`. Allow the printed ports in your firewall.
+- **Docker/Podman or Compose missing:** check `docker compose version` (or
+  `podman compose version`); install the linked tool and start Docker Desktop/Engine.
+- **Can't connect from a TV/phone:** set `NAH_PUBLIC_BIND_ADDR=0.0.0.0` and replace
+  `localhost` in `NAH_WATCH_URL` / `NAH_REQUESTS_URL` with the server's LAN IP, then run
+  `docker compose up -d --build`. Allow the ports in your firewall.
 - **Port already in use:** change the matching `NAH_*_PORT` in `.env`; if it is Jellyfin
-  or Seerr, also update `NAH_WATCH_URL` / `NAH_REQUESTS_URL`, then re-apply.
+  or Seerr, also update `NAH_WATCH_URL` / `NAH_REQUESTS_URL`, then run
+  `docker compose up -d --build`.
 - **Subtitles missing:** add your OpenSubtitles.com account in Bazarr.
 - **Tracker/indexer warnings:** usually host DNS or network blocking trackers; see the
   DNS section above.

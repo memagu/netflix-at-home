@@ -16,8 +16,8 @@ A preconfigured Docker-based [Jellyfin](https://jellyfin.org/) +
   (enable host networking under Settings -> Resources -> Network; clone inside WSL, not `/mnt/c`).
 - [Docker Engine + Compose v2](https://docs.docker.com/engine/install/) or rootful
   [Podman](https://podman.io/docs/installation) with a compose provider.
-- qBittorrent's WebUI listens on all network interfaces; setup generates a strong
-  password, so don't forward its port on your router.
+- qBittorrent's WebUI listens on all network interfaces; set a strong password in
+  `.env` and don't forward its port on your router.
 
 ## Installation
 
@@ -28,27 +28,48 @@ A preconfigured Docker-based [Jellyfin](https://jellyfin.org/) +
    cd netflix-at-home
    ```
 
-2. Run `./setup`. It asks about LAN access, lets you choose or generate an admin
-   password, writes `.env`, starts the stack, and shows setup progress while waiting
-   (first boot takes a few minutes).
+2. Copy the example config and open `.env` in an editor:
 
-3. Open the Jellyfin URL printed by setup and log in with the printed credentials.
+   ```bash
+   cp .env.example .env
+   ```
 
-4. Install a [Jellyfin client](https://jellyfin.org/downloads/) and connect it to the
+   - Set `NAH_ADMIN_PASSWORD` (at least 12 characters; `openssl rand -hex 16` prints one).
+   - TV/phone: replace `localhost` in `NAH_WATCH_URL` and `NAH_REQUESTS_URL` with your
+     computer's LAN IP (`hostname -I` on Linux, `ipconfig` on Windows).
+     Local-only: keep `localhost` URLs and set `NAH_PUBLIC_BIND_ADDR=127.0.0.1`.
+   - Optional: `TZ`, and `PUID`/`PGID` (Linux: `id -u`, `id -g`).
+
+3. Start the stack and wait for first setup:
+
+   ```bash
+   docker compose up -d --build
+   docker compose logs -f provisioner
+   docker compose wait provisioner
+   ```
+
+   First setup takes a few minutes; logs show progress and `wait` exits 0 when ready.
+   Don't open the Jellyfin setup wizard while it runs.
+
+4. Open Jellyfin at `NAH_WATCH_URL` and log in with `NAH_ADMIN_USER` /
+   `NAH_ADMIN_PASSWORD` from `.env`.
+
+5. Install a [Jellyfin client](https://jellyfin.org/downloads/) and connect it to the
    same URL.
 
-5. Request movies and shows in Jellyfin search (via Jellyfin Enhanced) or Seerr; requests
+6. Request movies and shows in Jellyfin search (via Jellyfin Enhanced) or Seerr; requests
    auto-approve, download and appear in Jellyfin. Create one Jellyfin user per household
    member; the same login works in Seerr.
 
 ## Usage
 
 - Stop/start: `docker compose down` / `docker compose up -d` (Podman: `podman compose`).
-- Re-apply after editing `.env` or `stack.toml`:
+- Changes: `.env` -> `docker compose up -d --build`; `stack.toml` ->
   `docker compose run --rm provisioner apply`.
 - URLs and credentials are saved in `.env` (`cat .env`).
-- If setup fails: `docker compose logs provisioner`, fix the issue, rerun `./setup`.
-- Can't connect from a TV/phone? Use the LAN URL printed by setup (not `localhost`) and
+- First setup failed: `docker compose logs provisioner`, fix the issue, then
+  `docker compose run --rm provisioner apply`.
+- Can't connect from a TV/phone? Use the LAN IP URL from `.env`, not `localhost`, and
   allow its ports in your firewall.
 
 ## Configuration
