@@ -41,6 +41,10 @@ ENV_KEYS = {
     "NAH_ADMIN_USER": "u",
     "NAH_ADMIN_PASSWORD": "p",
     "NAH_QBIT_WEBUI_PORT": "8080",
+    "NAH_RADARR_PORT": "7878",
+    "NAH_SONARR_PORT": "8989",
+    "NAH_BAZARR_PORT": "6767",
+    "NAH_ADMIN_URL_BASE": "http://localhost",
     "NAH_WATCH_URL": "http://watch",
     "NAH_REQUESTS_URL": "http://requests",
 }

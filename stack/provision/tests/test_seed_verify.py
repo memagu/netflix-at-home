@@ -28,7 +28,21 @@ def paths(tmp_path):
 
 @pytest.fixture
 def env():
-    return Env(1000, 1000, "admin", "secret", 8080, "http://watch", "http://requests", False, False)
+    return Env(
+        1000,
+        1000,
+        "admin",
+        "secret",
+        8080,
+        7878,
+        8989,
+        6767,
+        "http://localhost",
+        "http://watch",
+        "http://requests",
+        False,
+        False,
+    )
 
 
 def test_seed_without_je(paths, env):

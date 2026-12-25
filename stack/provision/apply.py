@@ -624,6 +624,11 @@ def apply_jellyfin_enhanced(desired: dict, env: Env, jellyfin_info: dict, arr_in
     url = f"{jellyfin_info['base']}/Plugins/{JE_GUID}/Configuration"
     current = requests.get(url, headers=jellyfin_info["headers"], timeout=15).json()
     seerr = desired["seerr"]
+    watch = env.watch_url.rstrip("/")
+    admin_base = env.admin_url_base.rstrip("/")
+    sonarr_link = f"{admin_base}:{env.sonarr_port}"
+    radarr_link = f"{admin_base}:{env.radarr_port}"
+    bazarr_link = f"{admin_base}:{env.bazarr_port}"
     config = {
         "JellyseerrEnabled": je["seerr_integration"],
         "JellyseerrUrls": "http://seerr:5055",
@@ -641,6 +646,9 @@ def apply_jellyfin_enhanced(desired: dict, env: Env, jellyfin_info: dict, arr_in
         "SonarrUrl": "http://sonarr:8989",
         "RadarrUrl": "http://radarr:7878",
         "BazarrUrl": "http://bazarr:6767",
+        "SonarrUrlMappings": f"{watch}|{sonarr_link}",
+        "RadarrUrlMappings": f"{watch}|{radarr_link}",
+        "BazarrUrlMappings": f"{watch}|{bazarr_link}",
         "SonarrApiKey": arr_info["sonarr"]["key"],
         "RadarrApiKey": arr_info["radarr"]["key"],
         "SonarrInstances": json.dumps(
@@ -649,7 +657,7 @@ def apply_jellyfin_enhanced(desired: dict, env: Env, jellyfin_info: dict, arr_in
                     "Name": "Sonarr",
                     "Url": "http://sonarr:8989",
                     "ApiKey": arr_info["sonarr"]["key"],
-                    "UrlMappings": "",
+                    "UrlMappings": f"{watch}|{sonarr_link}",
                     "PathMappings": "",
                     "Enabled": True,
                 }
@@ -661,7 +669,7 @@ def apply_jellyfin_enhanced(desired: dict, env: Env, jellyfin_info: dict, arr_in
                     "Name": "Radarr",
                     "Url": "http://radarr:7878",
                     "ApiKey": arr_info["radarr"]["key"],
-                    "UrlMappings": "",
+                    "UrlMappings": f"{watch}|{radarr_link}",
                     "PathMappings": "",
                     "Enabled": True,
                 }

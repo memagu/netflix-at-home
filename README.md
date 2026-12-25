@@ -79,6 +79,11 @@ Prowlarr and qBittorrent all use the single `NAH_ADMIN_USER` /
 UI login by default — keep it on localhost. Change the defaults before exposing
 anything.
 
+Admin links in Jellyfin Enhanced use `NAH_ADMIN_URL_BASE` plus the configured
+admin ports (defaults to `http://localhost`, e.g. `http://localhost:8989` for
+Sonarr). Change it to the LAN/VPN address you use to reach admin UIs from your
+browser; server-to-server calls always stay on the Docker service names.
+
 By default the *arr apps require Forms login from every address. If admin UIs
 stay on loopback/VPN only (`NAH_ADMIN_BIND_ADDR=127.0.0.1`, not proxied), you can
 set `NAH_ADMIN_LOCAL_BYPASS=true` to skip their login from local addresses. Note

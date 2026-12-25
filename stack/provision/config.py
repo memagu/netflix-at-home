@@ -19,6 +19,10 @@ class Env:
     admin_user: str
     admin_password: str
     qbit_webui_port: int
+    radarr_port: int
+    sonarr_port: int
+    bazarr_port: int
+    admin_url_base: str
     watch_url: str
     requests_url: str
     public_mode: bool
@@ -55,6 +59,10 @@ def load_env() -> Env:
             admin_user=os.environ["NAH_ADMIN_USER"],
             admin_password=os.environ["NAH_ADMIN_PASSWORD"],
             qbit_webui_port=int(os.environ["NAH_QBIT_WEBUI_PORT"]),
+            radarr_port=int(os.environ["NAH_RADARR_PORT"]),
+            sonarr_port=int(os.environ["NAH_SONARR_PORT"]),
+            bazarr_port=int(os.environ["NAH_BAZARR_PORT"]),
+            admin_url_base=os.environ["NAH_ADMIN_URL_BASE"],
             watch_url=os.environ["NAH_WATCH_URL"],
             requests_url=os.environ["NAH_REQUESTS_URL"],
             public_mode=os.environ.get("NAH_PUBLIC_MODE", "false").lower() in ("1", "true", "yes"),
