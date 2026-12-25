@@ -16,14 +16,13 @@ class ConfigError(Exception):
 class Env:
     puid: int
     pgid: int
-    qbit_username: str
-    qbit_password: str
+    admin_user: str
+    admin_password: str
     qbit_webui_port: int
-    jellyfin_admin_user: str
-    jellyfin_admin_password: str
     watch_url: str
     requests_url: str
     public_mode: bool
+    admin_local_bypass: bool
 
 
 DEFAULT_PASSWORD = "change-this-password"
@@ -53,17 +52,17 @@ def load_env() -> Env:
         env = Env(
             puid=int(os.environ["PUID"]),
             pgid=int(os.environ["PGID"]),
-            qbit_username=os.environ["QBIT_USERNAME"],
-            qbit_password=os.environ["QBIT_PASSWORD"],
-            qbit_webui_port=int(os.environ["QBIT_WEBUI_PORT"]),
-            jellyfin_admin_user=os.environ["JELLYFIN_ADMIN_USER"],
-            jellyfin_admin_password=os.environ["JELLYFIN_ADMIN_PASSWORD"],
-            watch_url=os.environ["WATCH_URL"],
-            requests_url=os.environ["REQUESTS_URL"],
-            public_mode=os.environ.get("PUBLIC_MODE", "false").lower() in ("1", "true", "yes"),
+            admin_user=os.environ["NAH_ADMIN_USER"],
+            admin_password=os.environ["NAH_ADMIN_PASSWORD"],
+            qbit_webui_port=int(os.environ["NAH_QBIT_WEBUI_PORT"]),
+            watch_url=os.environ["NAH_WATCH_URL"],
+            requests_url=os.environ["NAH_REQUESTS_URL"],
+            public_mode=os.environ.get("NAH_PUBLIC_MODE", "false").lower() in ("1", "true", "yes"),
+            admin_local_bypass=os.environ.get("NAH_ADMIN_LOCAL_BYPASS", "false").lower()
+            in ("1", "true", "yes"),
         )
     except (KeyError, ValueError) as exc:
         raise ConfigError(f"invalid environment: {exc}") from exc
-    if env.public_mode and DEFAULT_PASSWORD in (env.qbit_password, env.jellyfin_admin_password):
-        raise ConfigError("PUBLIC_MODE=true requires changing the default qBittorrent/Jellyfin passwords")
+    if env.public_mode and env.admin_password == DEFAULT_PASSWORD:
+        raise ConfigError("NAH_PUBLIC_MODE=true requires changing the default NAH_ADMIN_PASSWORD")
     return env

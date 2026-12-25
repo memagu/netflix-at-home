@@ -35,7 +35,7 @@ def verify_static(
     failures += [f"missing runtime directory: {p}" for p in required if not p.is_dir()]
 
     qbit_conf = config_dir / "qbittorrent" / "qBittorrent" / "qBittorrent.conf"
-    if not qbit_config.credentials_match(qbit_conf, env.qbit_username, env.qbit_password):
+    if not qbit_config.credentials_match(qbit_conf, env.admin_user, env.admin_password):
         failures.append("qBittorrent WebUI credentials missing or do not match environment")
 
     je = desired["jellyfin_enhanced"]
@@ -60,7 +60,7 @@ def verify(desired: dict, env: Env) -> list[str]:
         session.headers.update({"Referer": f"{base}/", "Origin": base})
         session.post(
             f"{base}/api/v2/auth/login",
-            data={"username": env.qbit_username, "password": env.qbit_password},
+            data={"username": env.admin_user, "password": env.admin_password},
             timeout=15,
         ).raise_for_status()
         prefs = session.get(f"{base}/api/v2/app/preferences", timeout=15).json()
@@ -84,6 +84,13 @@ def verify(desired: dict, env: Env) -> list[str]:
             clients = requests.get(f"{base}/downloadclient", headers=headers, timeout=15).json()
             if not any(c["name"] == "qBittorrent" for c in clients):
                 failures.append(f"{app}: qBittorrent download client missing")
+            host = requests.get(f"{base}/config/host", headers=headers, timeout=15).json()
+            required = "disabledForLocalAddresses" if env.admin_local_bypass else "enabled"
+            if (
+                host.get("authenticationMethod") != "forms"
+                or host.get("authenticationRequired") != required
+            ):
+                failures.append(f"{app}: Web UI authentication config differs from desired state")
             profiles = requests.get(f"{base}/qualityprofile", headers=headers, timeout=15).json()
             profile = next((p for p in profiles if p["name"] == desired_app["quality_profile"]), None)
             if profile is None:
@@ -99,6 +106,13 @@ def verify(desired: dict, env: Env) -> list[str]:
         apps = {a["name"] for a in requests.get(f"{base}/applications", headers=headers, timeout=15).json()}
         if not {"Radarr", "Sonarr"} <= apps:
             failures.append("prowlarr: Radarr/Sonarr application links missing")
+        host = requests.get(f"{base}/config/host", headers=headers, timeout=15).json()
+        required = "disabledForLocalAddresses" if env.admin_local_bypass else "enabled"
+        if (
+            host.get("authenticationMethod") != "forms"
+            or host.get("authenticationRequired") != required
+        ):
+            failures.append("prowlarr: Web UI authentication config differs from desired state")
         if desired["solver"]["enabled"]:
             proxies = requests.get(f"{base}/indexerproxy", headers=headers, timeout=15).json()
             if not any(p["implementation"] == "FlareSolverr" for p in proxies):
@@ -113,7 +127,7 @@ def verify(desired: dict, env: Env) -> list[str]:
             headers={
                 "Authorization": 'MediaBrowser Client="verify", Device="verify", DeviceId="verify", Version="1.0"'
             },
-            json={"Username": env.jellyfin_admin_user, "Pw": env.jellyfin_admin_password},
+            json={"Username": env.admin_user, "Pw": env.admin_password},
             timeout=15,
         )
         auth.raise_for_status()
@@ -146,7 +160,7 @@ def verify(desired: dict, env: Env) -> list[str]:
             failures.append("seerr: not initialized")
         main_settings = requests.get(f"{base}/settings/main", headers=headers, timeout=15).json()
         if main_settings.get("applicationUrl") != env.requests_url:
-            failures.append("seerr: applicationUrl does not match REQUESTS_URL")
+            failures.append("seerr: applicationUrl does not match NAH_REQUESTS_URL")
         if not main_settings.get("defaultPermissions", 0) & 128:
             failures.append("seerr: default users are not auto-approved")
         libraries = requests.get(f"{base}/settings/jellyfin/library", headers=headers, timeout=15).json()

@@ -40,13 +40,37 @@ def _headers(key: str) -> dict[str, str]:
     return {"X-Api-Key": key}
 
 
+def _ensure_web_auth(base: str, headers: dict, env: Env, app: str) -> None:
+    host = requests.get(f"{base}/config/host", headers=headers, timeout=15).json()
+    required = "disabledForLocalAddresses" if env.admin_local_bypass else "enabled"
+    allowed_hosts = f"{app},localhost,127.0.0.1" if env.admin_local_bypass else ""
+    if host.get("authenticationMethod") == "none":
+        host.update(
+            {
+                "authenticationMethod": "forms",
+                "authenticationRequired": required,
+                "allowedHosts": allowed_hosts,
+                "username": env.admin_user,
+                "password": env.admin_password,
+                "passwordConfirmation": env.admin_password,
+            }
+        )
+        requests.put(f"{base}/config/host", headers=headers, json=host, timeout=15).raise_for_status()
+    elif (
+        host.get("authenticationRequired") != required
+        or host.get("allowedHosts") != allowed_hosts
+    ):
+        host.update({"authenticationRequired": required, "allowedHosts": allowed_hosts})
+        requests.put(f"{base}/config/host", headers=headers, json=host, timeout=15).raise_for_status()
+
+
 def apply_qbittorrent(desired: dict, env: Env) -> None:
     base = f"http://host.docker.internal:{env.qbit_webui_port}"
     session = requests.Session()
     session.headers.update({"Referer": f"{base}/", "Origin": base})
     session.post(
         f"{base}/api/v2/auth/login",
-        data={"username": env.qbit_username, "password": env.qbit_password},
+        data={"username": env.admin_user, "password": env.admin_password},
         timeout=15,
     ).raise_for_status()
 
@@ -93,6 +117,7 @@ def apply_qbittorrent(desired: dict, env: Env) -> None:
 def _apply_arr(desired: dict, env: Env, app: str, base: str) -> dict:
     key = _api_key(app)
     headers = _headers(key)
+    _ensure_web_auth(base, headers, env, app)
     section = desired[app]
     root = section["root_folder"]
 
@@ -117,8 +142,8 @@ def _apply_arr(desired: dict, env: Env, app: str, base: str) -> dict:
         "host": "host.docker.internal",
         "port": env.qbit_webui_port,
         "useSsl": False,
-        "username": env.qbit_username,
-        "password": env.qbit_password,
+        "username": env.admin_user,
+        "password": env.admin_password,
         category_field: section["download_client"]["category"],
     }
     for field in client["fields"]:
@@ -196,10 +221,11 @@ def apply_arr(desired: dict, env: Env) -> dict:
     return {"radarr": radarr, "sonarr": sonarr}
 
 
-def apply_prowlarr(desired: dict, arr_info: dict) -> None:
+def apply_prowlarr(desired: dict, arr_info: dict, env: Env) -> None:
     key = _api_key("prowlarr")
     headers = _headers(key)
     base = "http://prowlarr:9696/api/v1"
+    _ensure_web_auth(base, headers, env, "prowlarr")
 
     solver_tag = None
     solver = desired["solver"]
@@ -318,20 +344,20 @@ def apply_jellyfin(desired: dict, env: Env) -> dict:
         existing_admin = session.post(
             f"{base}/Users/AuthenticateByName",
             headers=auth_headers,
-            json={"Username": env.jellyfin_admin_user, "Pw": env.jellyfin_admin_password},
+            json={"Username": env.admin_user, "Pw": env.admin_password},
             timeout=15,
         )
         if existing_admin.status_code != 200:
             session.get(f"{base}/Startup/User", timeout=15)
             user = session.post(
                 f"{base}/Startup/User",
-                json={"Name": env.jellyfin_admin_user, "Password": env.jellyfin_admin_password},
+                json={"Name": env.admin_user, "Password": env.admin_password},
                 timeout=15,
             )
             if user.status_code in (400, 403):
                 raise RuntimeError(
                     "Jellyfin setup wizard already has a different admin account; "
-                    "reset config/jellyfin or set JELLYFIN_ADMIN_USER/PASSWORD to that account"
+                    "reset config/jellyfin or set NAH_ADMIN_USER/NAH_ADMIN_PASSWORD to that account"
                 )
             user.raise_for_status()
         session.post(
@@ -347,12 +373,12 @@ def apply_jellyfin(desired: dict, env: Env) -> dict:
     auth = session.post(
         f"{base}/Users/AuthenticateByName",
         headers=auth_headers,
-        json={"Username": env.jellyfin_admin_user, "Pw": env.jellyfin_admin_password},
+        json={"Username": env.admin_user, "Pw": env.admin_password},
         timeout=15,
     )
     if auth.status_code != 200:
         raise RuntimeError(
-            f"Jellyfin admin login failed (HTTP {auth.status_code}); check JELLYFIN_ADMIN_USER/PASSWORD"
+            f"Jellyfin admin login failed (HTTP {auth.status_code}); check NAH_ADMIN_USER/NAH_ADMIN_PASSWORD"
         )
     token = auth.json()["AccessToken"]
     headers = {"Authorization": f'MediaBrowser Token="{token}"'}
@@ -393,8 +419,8 @@ def apply_seerr(desired: dict, env: Env, arr_info: dict) -> str:
         requests.post(
             f"{base}/auth/jellyfin",
             json={
-                "username": env.jellyfin_admin_user,
-                "password": env.jellyfin_admin_password,
+                "username": env.admin_user,
+                "password": env.admin_password,
                 "hostname": "jellyfin",
                 "port": 8096,
                 "urlBase": "",
@@ -680,5 +706,5 @@ def apply(desired: dict, env: Env) -> None:
     print("applied Bazarr")
 
     _wait_for("http://prowlarr:9696/ping")
-    apply_prowlarr(desired, arr_info)
+    apply_prowlarr(desired, arr_info, env)
     print("applied Prowlarr")

@@ -44,7 +44,7 @@ docker compose ps -a provision   # should say exited 0
 of the stack, and runs verification at the end (`apply: ok`; exit 0). Don't open
 the Jellyfin setup wizard while it is running — wait for `provision` to exit 0.
 If you already created a wizard admin manually, either reset `config/jellyfin`
-or set `JELLYFIN_ADMIN_USER`/`JELLYFIN_ADMIN_PASSWORD` to that account.
+or set `NAH_ADMIN_USER`/`NAH_ADMIN_PASSWORD` to that account.
 
 The `seed` and `provision` containers are one-shots: `seed` prepares runtime
 directories, qBittorrent credentials, and the pinned Jellyfin Enhanced plugin;
@@ -60,22 +60,32 @@ Public browser URLs (use the `.env` values / reverse proxy below):
 
 | Service | URL |
 | --- | --- |
-| Jellyfin | `WATCH_URL` (default `http://localhost:8096`) |
-| Seerr requests | `REQUESTS_URL` (default `http://localhost:5055`) |
+| Jellyfin | `NAH_WATCH_URL` (default `http://localhost:8096`) |
+| Seerr requests | `NAH_REQUESTS_URL` (default `http://localhost:5055`) |
 
-Admin UIs bind to `ADMIN_BIND_ADDR` (default `127.0.0.1`):
+Admin UIs bind to `NAH_ADMIN_BIND_ADDR` (default `127.0.0.1`):
 
 | Service | Port |
 | --- | --- |
-| qBittorrent | `QBIT_WEBUI_PORT` (default 8080, host network) |
+| qBittorrent | `NAH_QBIT_WEBUI_PORT` (default 8080, host network) |
 | Radarr | 7878 |
 | Sonarr | 8989 |
 | Prowlarr | 9696 |
 | Bazarr | 6767 |
 
-First-boot credentials come from `.env` (`JELLYFIN_ADMIN_USER` /
-`JELLYFIN_ADMIN_PASSWORD`, `QBIT_USERNAME` / `QBIT_PASSWORD`). Change the
-defaults before exposing anything.
+First-boot credentials come from `.env`: Jellyfin admin, Radarr, Sonarr,
+Prowlarr and qBittorrent all use the single `NAH_ADMIN_USER` /
+`NAH_ADMIN_PASSWORD` pair. Seerr uses the Jellyfin account login. Bazarr has no
+UI login by default — keep it on localhost. Change the defaults before exposing
+anything.
+
+By default the *arr apps require Forms login from every address. If admin UIs
+stay on loopback/VPN only (`NAH_ADMIN_BIND_ADDR=127.0.0.1`, not proxied), you can
+set `NAH_ADMIN_LOCAL_BYPASS=true` to skip their login from local addresses. Note
+Servarr counts the whole LAN and Docker networks as local, and requires Allowed
+Hosts (set automatically to `<app>,localhost,127.0.0.1`). Never combine this with
+LAN binding or a proxy in front of the admin apps, because requests via a
+same-host proxy also look local.
 
 ## Remote access (existing reverse proxy)
 
@@ -87,9 +97,9 @@ at the host:
   `X-Forwarded-For/Proto` headers required)
 - `requests.<domain>` → `http://127.0.0.1:5055` (Seerr)
 
-Set `WATCH_URL=https://watch.<domain>` and `REQUESTS_URL=https://requests.<domain>`
-in `.env`, and set `PUBLIC_MODE=true`. Provisioning refuses default passwords in
-public mode. `PUBLIC_BIND_ADDR` defaults to `0.0.0.0`; set it to `127.0.0.1` if
+Set `NAH_WATCH_URL=https://watch.<domain>` and `NAH_REQUESTS_URL=https://requests.<domain>`
+in `.env`, and set `NAH_PUBLIC_MODE=true`. Provisioning refuses default passwords in
+public mode. `NAH_PUBLIC_BIND_ADDR` defaults to `0.0.0.0`; set it to `127.0.0.1` if
 your proxy runs on the same host.
 
 ## Family onboarding
@@ -107,9 +117,10 @@ your proxy runs on the same host.
 
 ## Configuration
 
-- **`.env`** — deployment only: PUID/PGID, TZ, bind addresses, host ports,
-  public URLs, admin/qBittorrent credentials, optional fixed `SEERR_API_KEY`,
-  `PUBLIC_MODE`, and `DNS_PRIMARY`/`DNS_SECONDARY` for Prowlarr/FlareSolverr
+- **`.env`** — deployment only: standard `PUID`/`PGID`/`TZ`, bind addresses,
+  host ports, public URLs, `NAH_ADMIN_USER`/`NAH_ADMIN_PASSWORD`,
+  `NAH_ADMIN_LOCAL_BYPASS`, optional fixed `NAH_SEERR_API_KEY`,
+  `NAH_PUBLIC_MODE`, and `NAH_DNS_PRIMARY`/`NAH_DNS_SECONDARY` for Prowlarr/FlareSolverr
   (defaults `1.1.1.1`/`9.9.9.9`; many ISP resolvers block torrent sites — note
   qBittorrent uses host networking and therefore the host's DNS).
 - **`stack/desired.toml`** — non-secret behaviour:

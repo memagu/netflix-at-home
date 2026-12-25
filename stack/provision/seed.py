@@ -37,7 +37,7 @@ def seed(
     qbit_dir = config_dir / "qbittorrent" / "qBittorrent"
     qbit_dir.mkdir(parents=True, exist_ok=True)
     qbit_conf = qbit_dir / "qBittorrent.conf"
-    if qbit_config.seed_file(qbit_conf, env.qbit_username, env.qbit_password):
+    if qbit_config.seed_file(qbit_conf, env.admin_user, env.admin_password):
         changed.append("qBittorrent WebUI credentials written")
     if os.geteuid() == 0:
         os.chown(qbit_dir, env.puid, env.pgid)
