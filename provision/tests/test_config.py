@@ -63,8 +63,8 @@ def env(monkeypatch):
 
 
 def test_shipped_desired_toml_loads():
-    root = Path(__file__).resolve().parents[3]
-    assert load_desired(root / "stack" / "desired.toml")["jellyfin"]["libraries"]
+    root = Path(__file__).resolve().parents[2]
+    assert load_desired(root / "desired.toml")["jellyfin"]["libraries"]
 
 
 def test_loads_valid_config(tmp_path):

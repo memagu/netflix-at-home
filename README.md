@@ -60,7 +60,7 @@ as local.
   qBittorrent all use the host's DNS; if your resolver blocks tracker domains,
   fix DNS on the host/router (or use a VPN, see issue #4).
   `NAH_PUBLIC_MODE=true` requires a strong non-default password.
-- **`stack/desired.toml`** — behaviour: locale/subtitle languages, JE pin and
+- **`desired.toml`** — behaviour: locale/subtitle languages, JE pin and
   toggles, qBittorrent seed ratio (`1.2` then stop) and paths, Radarr/Sonarr
   roots and `HD+` quality profile (1080p+2160p, upgrades on), Prowlarr sync and
   indexers, Seerr auto-approve.
@@ -97,7 +97,7 @@ clients from [jellyfin.org/downloads](https://jellyfin.org/downloads/).
 ## Updates and development
 
 Pull/update pinned image tags in `compose.yaml` and the JE pin in
-`stack/desired.toml`, then `docker compose pull && docker compose up -d --build`
+`desired.toml`, then `docker compose pull && docker compose up -d --build`
 and confirm `provision` exits 0. Back up `config/`, `.env`, and
-`stack/desired.toml`. Provisioner tests: `cd stack/provision && uv run pytest &&
+`desired.toml`. Provisioner tests: `cd provision && uv run pytest &&
 uv run ruff check .`.
