@@ -4,9 +4,9 @@
 
 # netflix-at-home
 
-A preconfigured, config-as-code movie/TV stack for a Linux homelab: Jellyfin +
-Jellyfin Enhanced, Seerr, Radarr/Sonarr/Prowlarr/qBittorrent, Bazarr. Images and
-the JE plugin are pinned; runtime state lives in gitignored `config/`.
+A preconfigured, config-as-code movie/TV stack: Jellyfin + Jellyfin Enhanced,
+Seerr, Radarr/Sonarr/Prowlarr/qBittorrent, Bazarr. Images and the JE plugin are
+pinned; runtime state lives in gitignored `config/`.
 
 ## Requirements
 
