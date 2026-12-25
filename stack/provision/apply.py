@@ -6,14 +6,8 @@ import time
 
 import requests
 
-from .arr import apply_arr
-from .bazarr import apply_bazarr
-from .config import Env
-from .jellyfin import apply_jellyfin
-from .jellyfin_enhanced import apply_jellyfin_enhanced
-from .prowlarr import apply_prowlarr
-from .qbittorrent import apply_qbittorrent
-from .seerr import apply_seerr
+from . import arr, bazarr, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
+from .config import ARR, BAZARR, JELLYFIN, PROWLARR, SEERR, Env
 
 
 def wait_for(url: str, ready=(200,), timeout: float = 150) -> None:
@@ -33,30 +27,30 @@ def wait_for(url: str, ready=(200,), timeout: float = 150) -> None:
 
 def apply(desired: dict, env: Env) -> None:
     # Jellyfin setup runs first so nobody races the web setup wizard.
-    wait_for("http://jellyfin:8096/System/Info", ready=(200, 401))
-    jellyfin_info = apply_jellyfin(desired, env)
+    wait_for(f"{JELLYFIN.root_url}/System/Info", ready=(200, 401))
+    jellyfin_info = jellyfin.apply(desired, env)
     print("applied Jellyfin")
 
-    wait_for(f"http://host.docker.internal:{env.qbit_webui_port}/")
-    apply_qbittorrent(desired, env)
+    wait_for(f"{qbittorrent.base_url(env)}/")
+    qbittorrent.apply(desired, env)
     print("applied qBittorrent")
 
-    wait_for("http://radarr:7878/ping")
-    wait_for("http://sonarr:8989/ping")
-    arr_info = apply_arr(desired, env)
+    for service in ARR:
+        wait_for(f"{service.root_url}/ping")
+    arr_info = arr.apply(desired, env)
     print("applied Radarr/Sonarr")
 
-    wait_for("http://seerr:5055/api/v1/settings/public")
-    seerr_key = apply_seerr(desired, env, arr_info)
+    wait_for(f"{SEERR.api_url}/settings/public")
+    seerr_key = seerr.apply(desired, env, arr_info)
     print("applied Seerr")
 
-    apply_jellyfin_enhanced(desired, env, jellyfin_info, arr_info, seerr_key)
+    jellyfin_enhanced.apply(desired, env, jellyfin_info, arr_info, seerr_key)
     print("applied Jellyfin Enhanced")
 
-    wait_for("http://bazarr:6767/api/system/ping")
-    apply_bazarr(desired, env, arr_info)
+    wait_for(f"{BAZARR.api_url}/system/ping")
+    bazarr.apply(desired, env, arr_info)
     print("applied Bazarr")
 
-    wait_for("http://prowlarr:9696/ping")
-    apply_prowlarr(desired, env, arr_info)
+    wait_for(f"{PROWLARR.root_url}/ping")
+    prowlarr.apply(desired, env, arr_info)
     print("applied Prowlarr")

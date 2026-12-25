@@ -29,9 +29,9 @@ def seed(
         if os.geteuid() == 0:
             os.chown(path, env.puid, env.pgid)
 
-    qbit_dir = config_dir / "qbittorrent" / "qBittorrent"
+    qbit_conf = qbit_config.config_path(config_dir)
+    qbit_dir = qbit_conf.parent
     qbit_dir.mkdir(parents=True, exist_ok=True)
-    qbit_conf = qbit_dir / "qBittorrent.conf"
     if qbit_config.seed_file(qbit_conf, env.admin_user, env.admin_password):
         changed.append("qBittorrent WebUI credentials written")
     if os.geteuid() == 0:
@@ -46,5 +46,5 @@ def seed(
         data_dir = jellyfin_dir / "data"
         if os.geteuid() == 0 and data_dir.exists():
             os.chown(data_dir, env.puid, env.pgid)
-        _chown_tree(data_dir / "plugins", env)
+        _chown_tree(je_plugin.plugins_dir(jellyfin_dir), env)
     return changed

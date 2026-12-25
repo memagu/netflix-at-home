@@ -1,3 +1,6 @@
+from provision import servarr
+from provision.arr import _ensure_download_client, download_client_config
+from provision.config import RADARR
 from provision.jellyfin_enhanced import link_mappings
 from provision.prowlarr import match_indexer_schema
 from provision.qbittorrent import desired_preferences, preference_diff
@@ -48,7 +51,10 @@ def test_seerr_permissions_follow_auto_approve():
 
 def test_seerr_server_payload():
     info = {"key": "k", "profile_id": 7, "profile_name": "HD+", "root": "/movies"}
-    payload = _server_payload("Radarr", "radarr", 7878, info)
+    payload = _server_payload(RADARR, info)
+    assert payload["name"] == "Radarr"
+    assert payload["hostname"] == "radarr"
+    assert payload["port"] == 7878
     assert payload["apiKey"] == "k"
     assert payload["activeProfileName"] == "HD+"
     assert payload["syncEnabled"] is True
@@ -69,3 +75,60 @@ def test_web_auth_expected_fields(make_env):
 def test_je_link_mappings(make_env):
     env = make_env(watch_url="https://watch.example/", admin_url_base="http://homelab")
     assert link_mappings(env)["Sonarr"] == "https://watch.example|http://homelab:8989"
+
+
+def test_login_works_uses_login_cookie(monkeypatch):
+    class Session:
+        def __init__(self, home_status):
+            self.home_status = home_status
+            self.posted = None
+
+        def post(self, url, data=None, **kwargs):
+            self.posted = (url, data)
+            return object()
+
+        def get(self, url, **kwargs):
+            class R:
+                status_code = self.home_status
+
+            return R()
+
+    monkeypatch.setattr(servarr.requests, "Session", lambda: Session(200))
+    assert servarr.login_works("http://radarr:7878", "u", "p")
+    monkeypatch.setattr(servarr.requests, "Session", lambda: Session(302))
+    assert not servarr.login_works("http://radarr:7878", "u", "p")
+
+
+def test_download_client_password_rotation_updates_existing(monkeypatch, make_env):
+    schema = {
+        "implementation": "QBittorrent",
+        "fields": [
+            {"name": "host", "value": "old"},
+            {"name": "password", "value": None, "privacy": "password"},
+        ],
+    }
+    desired = {
+        "download_client": {"category": "radarr", "remove_completed": True, "remove_failed": True}
+    }
+    wanted = download_client_config(
+        desired, make_env(admin_password="new-password"), "radarr", schema
+    )
+    assert {f["name"]: f["value"] for f in wanted["fields"]}["password"] == "new-password"
+    existing = {
+        "id": 3,
+        "name": "qBittorrent",
+        "fields": [{"name": "password", "value": "********", "privacy": "password"}],
+    }
+    puts = []
+    monkeypatch.setattr(
+        "provision.arr.requests.get",
+        lambda *args, **kwargs: type("R", (), {"json": lambda self: [existing]})(),
+    )
+    monkeypatch.setattr(
+        "provision.arr.requests.put",
+        lambda url, headers=None, json=None, **kwargs: (
+            puts.append((url, json)) or type("R", (), {"raise_for_status": lambda self: None})()
+        ),
+    )
+    _ensure_download_client("http://radarr:7878/api/v3", {}, wanted)
+    assert puts and puts[0][1]["fields"][1]["value"] == "new-password"

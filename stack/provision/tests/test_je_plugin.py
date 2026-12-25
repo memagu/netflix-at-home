@@ -1,7 +1,7 @@
 import zipfile
 
 import pytest
-from provision.je_plugin import SeedError, install, installed, sha256_file
+from provision.je_plugin import SeedError, download, install, installed, sha256_file
 
 
 def make_zip(path, files):
@@ -73,3 +73,21 @@ def test_requires_dll(tmp_path, cfg):
             dict(config, sha256=sha256_file(bad)),
             fetch=fetch_from(bad),
         )
+
+
+def test_download_rejects_non_https(tmp_path):
+    with pytest.raises(SeedError):
+        download("http://example.invalid/x.zip", tmp_path / "x.zip")
+
+
+def test_successful_upgrade_removes_old_version(tmp_path, cfg):
+    archive, config = cfg
+    jf = tmp_path / "jellyfin"
+    assert install(jf, config, fetch=fetch_from(archive))
+    new_archive = tmp_path / "je-new.zip"
+    make_zip(new_archive, {"Jellyfin.Plugin.JellyfinEnhanced.dll": b"new"})
+    new_config = dict(config, version="1.2.4", sha256=sha256_file(new_archive))
+    assert install(jf, new_config, fetch=fetch_from(new_archive))
+    assert installed(jf, new_config)
+    assert not installed(jf, config)
+    assert not (jf / "data" / "plugins" / "JellyfinEnhanced_1.2.3").exists()

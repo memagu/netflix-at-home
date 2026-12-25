@@ -1,3 +1,4 @@
+import configparser
 import stat
 
 from provision.qbit_config import (
@@ -19,10 +20,12 @@ def test_seed_new_file(tmp_path):
     path = tmp_path / "qBittorrent.conf"
     assert seed_file(path, "admin", "secret")
     assert credentials_match(path, "admin", "secret")
-    text = path.read_text()
-    assert "[LegalNotice]\nAccepted=true" in text
-    assert "[WebUI]\nAddress=*" in text
-    assert "[Network]\nPortForwardingEnabled=false" in text
+    config = configparser.ConfigParser(interpolation=None, delimiters=("=",))
+    config.optionxform = str
+    config.read(path)
+    assert config["LegalNotice"]["Accepted"] == "true"
+    assert config["WebUI"]["Address"] == "*"
+    assert config["Network"]["PortForwardingEnabled"] == "false"
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 

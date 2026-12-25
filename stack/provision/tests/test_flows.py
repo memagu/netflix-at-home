@@ -58,7 +58,7 @@ def test_bazarr_first_run_configures_defaults_auth_and_connections(monkeypatch, 
     desired = {"locale": {"subtitle_languages": ["en", "sv"]}}
     arr_info = {"sonarr": {"key": "sk"}, "radarr": {"key": "rk"}}
 
-    bazarr.apply_bazarr(desired, make_env(), arr_info)
+    bazarr.apply(desired, make_env(), arr_info)
 
     assert posted["settings-auth-type"] == "form"
     assert posted["settings-auth-username"] == "admin"
@@ -69,7 +69,17 @@ def test_bazarr_first_run_configures_defaults_auth_and_connections(monkeypatch, 
     assert posted["settings-general-movie_default_enabled"] == "true"
     assert posted["settings-general-use_sonarr"] == "true"
     assert posted["settings-general-use_radarr"] == "true"
-    assert len(json.loads(posted["languages-profiles"])) == 1
+    assert posted["settings-sonarr-ip"] == "sonarr"
+    assert posted["settings-sonarr-port"] == "8989"
+    assert posted["settings-sonarr-apikey"] == "sk"
+    assert posted["settings-sonarr-ssl"] == "false"
+    assert posted["settings-radarr-ip"] == "radarr"
+    assert posted["settings-radarr-port"] == "7878"
+    assert posted["settings-radarr-apikey"] == "rk"
+    profiles = json.loads(posted["languages-profiles"])
+    assert len(profiles) == 1
+    assert profiles[0]["name"] == "EN and SV"
+    assert [item["language"] for item in profiles[0]["items"]] == ["en", "sv"]
     assert posted["languages-enabled"] == ["en", "sv"]
 
 
@@ -103,7 +113,10 @@ def test_seerr_recovers_after_partial_setup_without_re_auth(monkeypatch, tmp_pat
             return Response(libraries)
         return Response({})
 
+    puts = []
+
     def fake_put(url, **kwargs):
+        puts.append(url)
         return Response({})
 
     monkeypatch.setattr(seerr.requests, "get", fake_get)
@@ -127,12 +140,20 @@ def test_seerr_recovers_after_partial_setup_without_re_auth(monkeypatch, tmp_pat
         "radarr": {"key": "rk", "profile_id": 7, "profile_name": "HD+", "root": "/movies"},
         "sonarr": {"key": "sk", "profile_id": 7, "profile_name": "HD+", "root": "/shows"},
     }
-    seerr.apply_seerr(desired, make_env(), arr_info)
+    seerr.apply(desired, make_env(), arr_info)
     urls = [url for url, _ in posts]
     assert not any(url.endswith("/auth/jellyfin") for url in urls)
     assert any(url.endswith("/settings/initialize") for url in urls)
+    assert any(url.endswith("/settings/jellyfin/library/sync") for url in urls)
+    assert any("/settings/jellyfin/library/" in url for url in puts)
     main = next(body for url, body in posts if url.endswith("/settings/main"))
     assert main["defaultPermissions"] == 160
+    radarr = next(body for url, body in posts if url.endswith("/settings/radarr"))
+    assert (radarr["hostname"], radarr["port"], radarr["apiKey"]) == ("radarr", 7878, "rk")
+    assert radarr["activeProfileName"] == "HD+"
+    sonarr = next(body for url, body in posts if url.endswith("/settings/sonarr"))
+    assert (sonarr["hostname"], sonarr["port"], sonarr["apiKey"]) == ("sonarr", 8989, "sk")
+    assert sonarr["activeDirectory"] == "/shows"
 
 
 def test_prowlarr_indexer_timeout_treats_server_created_entry_as_success(monkeypatch, capsys):
@@ -212,3 +233,41 @@ def test_jellyfin_wizard_reports_existing_different_admin(make_env):
     }
     with pytest.raises(RuntimeError, match="reset config/jellyfin"):
         jellyfin._setup_wizard(Session(), desired, make_env())
+
+
+def test_prowlarr_verify_reports_missing_indexer(monkeypatch, make_env):
+    from provision.config import ARR
+    from provision.prowlarr import _application_payload
+
+    monkeypatch.setattr(prowlarr, "web_auth_problems", lambda *args: [])
+    monkeypatch.setattr(prowlarr, "api_headers", lambda app: {})
+    monkeypatch.setattr(prowlarr, "read_api_key", lambda app: "k")
+    schemas = [{"implementation": s.name.capitalize(), "fields": []} for s in ARR]
+    apps = [
+        _application_payload(
+            service,
+            next(s for s in schemas if s["implementation"] == service.name.capitalize()),
+            {service.name: {"key": "k"}},
+            "fullSync",
+        )
+        for service in ARR
+    ]
+
+    def fake_get(url, **kwargs):
+        if url.endswith("/applications/schema"):
+            return Response(schemas)
+        if url.endswith("/applications"):
+            return Response(apps)
+        if url.endswith("/indexer/schema"):
+            return Response([{"name": "1337x", "definitionName": "1337x"}])
+        if url.endswith("/indexer"):
+            return Response([])
+        raise AssertionError(url)
+
+    monkeypatch.setattr(prowlarr.requests, "get", fake_get)
+    desired = {
+        "prowlarr": {"sync_level": "fullSync", "indexers": [{"id": "1337x"}]},
+        "solver": {"enabled": False},
+    }
+    failures = prowlarr.verify(desired, make_env())
+    assert any("indexer 1337x missing" in failure for failure in failures)

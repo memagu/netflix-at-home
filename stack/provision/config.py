@@ -20,6 +20,32 @@ class ConfigError(Exception):
 
 
 @dataclass(frozen=True)
+class Service:
+    name: str
+    host: str
+    port: int
+    api: str = ""
+
+    @property
+    def root_url(self) -> str:
+        return f"http://{self.host}:{self.port}"
+
+    @property
+    def api_url(self) -> str:
+        return f"{self.root_url}/{self.api}" if self.api else self.root_url
+
+
+RADARR = Service("radarr", "radarr", 7878, "api/v3")
+SONARR = Service("sonarr", "sonarr", 8989, "api/v3")
+PROWLARR = Service("prowlarr", "prowlarr", 9696, "api/v1")
+BAZARR = Service("bazarr", "bazarr", 6767, "api")
+JELLYFIN = Service("jellyfin", "jellyfin", 8096)
+SEERR = Service("seerr", "seerr", 5055, "api/v1")
+FLARESOLVERR = Service("flaresolverr", "flaresolverr", 8191)
+ARR = (RADARR, SONARR)
+
+
+@dataclass(frozen=True)
 class Env:
     puid: int
     pgid: int
@@ -43,11 +69,23 @@ def load_desired(path: str | Path) -> dict:
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ConfigError(f"{path}: {exc}") from exc
 
-    for section in ("jellyfin_enhanced", "qbittorrent"):
+    for section in (
+        "locale",
+        "jellyfin",
+        "jellyfin_enhanced",
+        "qbittorrent",
+        "radarr",
+        "sonarr",
+        "prowlarr",
+        "solver",
+        "seerr",
+    ):
         if section not in desired:
             raise ConfigError(f"{path}: missing [{section}]")
     je = desired["jellyfin_enhanced"]
-    if je.get("enabled") and not all(je.get(key) for key in ("version", "url", "sha256")):
+    if not isinstance(je.get("enabled"), bool):
+        raise ConfigError(f"{path}: jellyfin_enhanced.enabled must be a boolean")
+    if je["enabled"] and not all(je.get(key) for key in ("version", "url", "sha256")):
         raise ConfigError(f"{path}: jellyfin_enhanced needs version, url and sha256")
     return desired
 
@@ -77,7 +115,7 @@ def load_env() -> Env:
             "NAH_PUBLIC_MODE=true requires a non-default NAH_ADMIN_PASSWORD of at least 12 characters"
         )
     if env.admin_local_bypass and (
-        env.public_mode or env.admin_bind_addr not in ("127.0.0.1", "::1", "localhost")
+        env.public_mode or env.admin_bind_addr not in ("127.0.0.1", "localhost")
     ):
         raise ConfigError(
             "NAH_ADMIN_LOCAL_BYPASS=true requires loopback NAH_ADMIN_BIND_ADDR and NAH_PUBLIC_MODE=false"

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from provision.config import ConfigError, load_desired, load_env
 
@@ -10,6 +12,30 @@ sha256 = "aaaa"
 
 [qbittorrent]
 save_path = "/downloads"
+
+[locale]
+ui_language = "en-US"
+metadata_language = "en"
+metadata_country = "SE"
+subtitle_languages = ["en"]
+
+[jellyfin]
+server_name = "test"
+
+[radarr]
+root_folder = "/movies"
+
+[sonarr]
+root_folder = "/shows"
+
+[prowlarr]
+sync_level = "fullSync"
+
+[solver]
+enabled = false
+
+[seerr]
+auto_approve = true
 """
 
 ENV_KEYS = {
@@ -34,6 +60,11 @@ def env(monkeypatch):
         monkeypatch.delenv(key, raising=False)
     for key, value in ENV_KEYS.items():
         monkeypatch.setenv(key, value)
+
+
+def test_shipped_desired_toml_loads():
+    root = Path(__file__).resolve().parents[3]
+    assert load_desired(root / "stack" / "desired.toml")["jellyfin"]["libraries"]
 
 
 def test_loads_valid_config(tmp_path):
@@ -80,7 +111,10 @@ def test_public_mode_rejects_weak_password(env, monkeypatch):
     monkeypatch.setenv("NAH_ADMIN_PASSWORD", "short")
     with pytest.raises(ConfigError):
         load_env()
-    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "a-long-enough-password")
+    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "12345678901")
+    with pytest.raises(ConfigError):
+        load_env()
+    monkeypatch.setenv("NAH_ADMIN_PASSWORD", "123456789012")
     assert load_env().public_mode
 
 

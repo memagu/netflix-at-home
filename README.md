@@ -14,8 +14,8 @@ pinned; runtime state lives in gitignored `config/`.
   use Docker Desktop with the WSL 2 backend, enable host networking under
   Settings → Resources → Network, and clone the repo inside WSL 2 (avoid SQLite
   config on Windows mounts).
-- Free ports: 8080 (qBittorrent), 8096/5055 (Jellyfin/Seerr), 7878, 8989, 9696,
-  6767 (admin apps).
+- Free ports: 8080 (qBittorrent WebUI), 6881 (qBittorrent peers), 8096/5055
+  (Jellyfin/Seerr), 7878, 8989, 9696, 6767 (admin apps).
 - qBittorrent uses host networking for torrent performance, so its WebUI listens
   on all host interfaces — firewall it or change its bind address in qBittorrent.
 
@@ -70,8 +70,9 @@ as local.
 ## Indexers, subtitles, playback
 
 - 12 public indexers are seeded (incl. Nyaa.si for anime; no adult indexers).
-  FlareSolverr handles Cloudflare-protected sites on a best-effort basis; failed
-  indexers only log a warning. Add private trackers (e.g. Swedish/Nordic ones)
+  FlareSolverr handles Cloudflare-protected sites; a missing/failed indexer is
+  reported and makes apply/verify exit non-zero (remove it from `desired.toml`
+  or fix DNS/credentials). Add private trackers (e.g. Swedish/Nordic ones)
   manually in Prowlarr; re-apply never removes them.
 - Bazarr has an EN and SV profile wired; add your OpenSubtitles.com account under
   Bazarr → Settings → Providers.

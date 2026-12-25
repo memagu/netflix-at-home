@@ -8,7 +8,12 @@ import requests
 
 from .config import Env
 
+QBT_HOST = "host.docker.internal"
 COLLECTION_ACTIONS = {"stop": 0, "remove": 1, "remove_with_content": 3}
+
+
+def base_url(env: Env) -> str:
+    return f"http://{QBT_HOST}:{env.qbit_webui_port}"
 
 
 def desired_preferences(qbit: dict) -> dict:
@@ -51,7 +56,7 @@ def _session(base: str) -> requests.Session:
 
 
 def login(env: Env) -> tuple[requests.Session, str]:
-    base = f"http://host.docker.internal:{env.qbit_webui_port}"
+    base = base_url(env)
     session = _session(base)
     response = session.post(
         f"{base}/api/v2/auth/login",
@@ -64,7 +69,7 @@ def login(env: Env) -> tuple[requests.Session, str]:
     return session, base
 
 
-def apply_qbittorrent(desired: dict, env: Env) -> None:
+def apply(desired: dict, env: Env) -> None:
     session, base = login(env)
     qbit = desired["qbittorrent"]
     current = session.get(f"{base}/api/v2/app/preferences", timeout=15).json()
@@ -84,3 +89,17 @@ def apply_qbittorrent(desired: dict, env: Env) -> None:
                 data={"category": name, "savePath": ""},
                 timeout=15,
             ).raise_for_status()
+
+
+def verify(desired: dict, env: Env) -> list[str]:
+    failures = []
+    session, base = login(env)
+    prefs = session.get(f"{base}/api/v2/app/preferences", timeout=15).json()
+    diff = preference_diff(desired["qbittorrent"], prefs)
+    if diff:
+        failures.append(f"qBittorrent: preferences differ: {sorted(diff)}")
+    categories = session.get(f"{base}/api/v2/torrents/categories", timeout=15).json()
+    missing = [name for name in desired["qbittorrent"]["categories"] if name not in categories]
+    if missing:
+        failures.append(f"qBittorrent: missing categories {missing}")
+    return failures

@@ -6,32 +6,60 @@ import json
 
 import requests
 
-from .config import CONFIG_DIR, Env
+from .config import CONFIG_DIR, JELLYFIN, RADARR, SEERR, SONARR, Env, Service, read_api_key
+
+REQUEST_PERMISSION = 32
+AUTO_APPROVE_PERMISSION = 128
 
 
 def desired_permissions(desired: dict) -> int:
-    return 32 | (128 if desired["seerr"]["auto_approve"] else 0)
+    return REQUEST_PERMISSION | (AUTO_APPROVE_PERMISSION if desired["seerr"]["auto_approve"] else 0)
 
 
-def _ensure_server(base: str, headers: dict, kind: str, payload: dict) -> None:
-    servers = requests.get(f"{base}/settings/{kind}", headers=headers, timeout=15).json()
+def api_key() -> str:
+    return json.loads((CONFIG_DIR / "seerr" / "settings.json").read_text())["main"]["apiKey"]
+
+
+def api_headers() -> dict[str, str]:
+    return {"X-Api-Key": api_key()}
+
+
+def expected_main_settings(desired: dict, env: Env) -> dict:
+    locale = desired["locale"]
+    seerr = desired["seerr"]
+    return {
+        "applicationTitle": seerr["application_title"],
+        "applicationUrl": env.requests_url,
+        "discoverRegion": locale["metadata_country"],
+        "streamingRegion": locale["metadata_country"],
+        "originalLanguage": locale["metadata_language"],
+        "locale": locale["ui_language"].split("-")[0],
+        "defaultPermissions": desired_permissions(desired),
+    }
+
+
+def _ensure_server(headers: dict, kind: str, payload: dict) -> None:
+    servers = requests.get(f"{SEERR.api_url}/settings/{kind}", headers=headers, timeout=15).json()
     current = next((s for s in servers if s["name"] == payload["name"]), None)
     if current is None:
         requests.post(
-            f"{base}/settings/{kind}", headers=headers, json=payload, timeout=30
+            f"{SEERR.api_url}/settings/{kind}", headers=headers, json=payload, timeout=30
         ).raise_for_status()
     elif any(current.get(key) != value for key, value in payload.items()):
         body = {key: value for key, value in {**current, **payload}.items() if key != "id"}
         requests.put(
-            f"{base}/settings/{kind}/{current['id']}", headers=headers, json=body, timeout=30
+            f"{SEERR.api_url}/settings/{kind}/{current['id']}",
+            headers=headers,
+            json=body,
+            timeout=30,
         ).raise_for_status()
 
 
-def _server_payload(name: str, hostname: str, port: int, info: dict) -> dict:
+def _server_payload(service: Service, info: dict) -> dict:
     return {
-        "name": name,
-        "hostname": hostname,
-        "port": port,
+        "name": service.name.capitalize(),
+        "hostname": service.host,
+        "port": service.port,
         "apiKey": info["key"],
         "useSsl": False,
         "baseUrl": "",
@@ -49,21 +77,20 @@ def _server_payload(name: str, hostname: str, port: int, info: dict) -> dict:
     }
 
 
-def apply_seerr(desired: dict, env: Env, arr_info: dict) -> str:
+def apply(desired: dict, env: Env, arr_info: dict) -> str:
     settings = json.loads((CONFIG_DIR / "seerr" / "settings.json").read_text())
     key = settings["main"]["apiKey"]
-    headers = {"X-Api-Key": key}
-    base = "http://seerr:5055/api/v1"
-    public = requests.get(f"{base}/settings/public", timeout=15).json()
+    headers = api_headers()
+    public = requests.get(f"{SEERR.api_url}/settings/public", timeout=15).json()
 
     if not public["initialized"] and not settings.get("jellyfin", {}).get("ip"):
         requests.post(
-            f"{base}/auth/jellyfin",
+            f"{SEERR.api_url}/auth/jellyfin",
             json={
                 "username": env.admin_user,
                 "password": env.admin_password,
-                "hostname": "jellyfin",
-                "port": 8096,
+                "hostname": JELLYFIN.host,
+                "port": JELLYFIN.port,
                 "urlBase": "",
                 "useSsl": False,
                 "serverType": 2,
@@ -73,46 +100,38 @@ def apply_seerr(desired: dict, env: Env, arr_info: dict) -> str:
 
     library_names = [library["name"] for library in desired["jellyfin"]["libraries"]]
     libraries = requests.get(
-        f"{base}/settings/jellyfin/library", headers=headers, timeout=15
+        f"{SEERR.api_url}/settings/jellyfin/library", headers=headers, timeout=15
     ).json()
     if not all(
         any(library["name"] == name and library["enabled"] for library in libraries)
         for name in library_names
     ):
         libraries = requests.post(
-            f"{base}/settings/jellyfin/library/sync", headers=headers, json={}, timeout=30
+            f"{SEERR.api_url}/settings/jellyfin/library/sync", headers=headers, json={}, timeout=30
         ).json()
         for library in libraries:
             if library["name"] in library_names and not library["enabled"]:
                 requests.put(
-                    f"{base}/settings/jellyfin/library/{library['id']}",
+                    f"{SEERR.api_url}/settings/jellyfin/library/{library['id']}",
                     headers=headers,
                     json={"enabled": True},
                     timeout=15,
                 ).raise_for_status()
 
-    locale = desired["locale"]
-    seerr = desired["seerr"]
-    main_settings = {
-        "applicationTitle": seerr["application_title"],
-        "applicationUrl": env.requests_url,
-        "discoverRegion": locale["metadata_country"],
-        "streamingRegion": locale["metadata_country"],
-        "originalLanguage": locale["metadata_language"],
-        "locale": locale["ui_language"].split("-")[0],
-        "defaultPermissions": desired_permissions(desired),
-    }
-    current_main = requests.get(f"{base}/settings/main", headers=headers, timeout=15).json()
+    main_settings = expected_main_settings(desired, env)
+    current_main = requests.get(
+        f"{SEERR.api_url}/settings/main", headers=headers, timeout=15
+    ).json()
     if any(current_main.get(key) != value for key, value in main_settings.items()):
         requests.post(
-            f"{base}/settings/main", headers=headers, json=main_settings, timeout=15
+            f"{SEERR.api_url}/settings/main", headers=headers, json=main_settings, timeout=15
         ).raise_for_status()
 
-    radarr = _server_payload("Radarr", "radarr", 7878, arr_info["radarr"])
+    radarr = _server_payload(RADARR, arr_info["radarr"])
     radarr["minimumAvailability"] = "released"
-    _ensure_server(base, headers, "radarr", radarr)
+    _ensure_server(headers, "radarr", radarr)
 
-    sonarr = _server_payload("Sonarr", "sonarr", 8989, arr_info["sonarr"])
+    sonarr = _server_payload(SONARR, arr_info["sonarr"])
     sonarr.update(
         {
             "seriesType": "standard",
@@ -121,10 +140,56 @@ def apply_seerr(desired: dict, env: Env, arr_info: dict) -> str:
             "monitorNewItems": "all",
         }
     )
-    _ensure_server(base, headers, "sonarr", sonarr)
+    _ensure_server(headers, "sonarr", sonarr)
 
     if not public["initialized"]:
         requests.post(
-            f"{base}/settings/initialize", headers=headers, json={}, timeout=15
+            f"{SEERR.api_url}/settings/initialize", headers=headers, json={}, timeout=15
         ).raise_for_status()
     return key
+
+
+def verify(desired: dict, env: Env) -> list[str]:
+    failures = []
+    headers = api_headers()
+    public = requests.get(f"{SEERR.api_url}/settings/public", timeout=15).json()
+    if not public["initialized"]:
+        failures.append("seerr: not initialized")
+    main_settings = requests.get(
+        f"{SEERR.api_url}/settings/main", headers=headers, timeout=15
+    ).json()
+    for key, value in expected_main_settings(desired, env).items():
+        if main_settings.get(key) != value:
+            failures.append(f"seerr: main setting {key} differs from desired state")
+
+    library_names = [library["name"] for library in desired["jellyfin"]["libraries"]]
+    libraries = requests.get(
+        f"{SEERR.api_url}/settings/jellyfin/library", headers=headers, timeout=15
+    ).json()
+    for name in library_names:
+        if not any(library["name"] == name and library["enabled"] for library in libraries):
+            failures.append(f"seerr: Jellyfin library {name} not enabled")
+
+    for service in (RADARR, SONARR):
+        kind = service.name
+        title = service.name.capitalize()
+        servers = requests.get(
+            f"{SEERR.api_url}/settings/{kind}", headers=headers, timeout=15
+        ).json()
+        server = next((s for s in servers if s["name"] == title), None)
+        if server is None:
+            failures.append(f"seerr: {title} server missing")
+            continue
+        desired_section = desired[service.name]
+        checks = {
+            "hostname": service.host,
+            "port": service.port,
+            "apiKey": read_api_key(service.name),
+            "activeProfileName": desired_section["quality_profile"],
+            "activeDirectory": desired_section["root_folder"],
+            "syncEnabled": True,
+        }
+        for key, value in checks.items():
+            if server.get(key) != value:
+                failures.append(f"seerr: {title} {key} differs from desired state")
+    return failures

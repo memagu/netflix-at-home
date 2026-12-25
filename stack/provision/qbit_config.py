@@ -11,7 +11,13 @@ import os
 import re
 from pathlib import Path
 
+from .config import CONFIG_DIR
+
 STORED_RE = re.compile(r'^"?@ByteArray\(([^:]+):([^)]+)\)"?$')
+
+
+def config_path(config_dir: Path = CONFIG_DIR) -> Path:
+    return config_dir / "qbittorrent" / "qBittorrent" / "qBittorrent.conf"
 
 
 def hash_password(password: str) -> str:

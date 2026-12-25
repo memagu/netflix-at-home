@@ -40,6 +40,18 @@ def expected_web_auth(env: Env, app: str) -> dict:
     }
 
 
+def web_auth_problems(api_base: str, root_url: str, app: str, env: Env) -> list[str]:
+    headers = api_headers(app)
+    host = requests.get(f"{api_base}/config/host", headers=headers, timeout=15).json()
+    problems = []
+    expected = expected_web_auth(env, app)
+    if any(host.get(key) != value for key, value in expected.items()):
+        problems.append(f"{app}: Web UI authentication config differs from desired state")
+    if not login_works(root_url, env.admin_user, env.admin_password):
+        problems.append(f"{app}: Web UI login with NAH_ADMIN credentials failed")
+    return problems
+
+
 def ensure_web_auth(api_base: str, root_url: str, app: str, env: Env) -> None:
     headers = api_headers(app)
     host = requests.get(f"{api_base}/config/host", headers=headers, timeout=15).json()

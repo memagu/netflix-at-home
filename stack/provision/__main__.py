@@ -1,4 +1,4 @@
-"""Provisioner CLI: seed | verify."""
+"""Provisioner CLI: seed | apply | verify."""
 
 from __future__ import annotations
 
@@ -43,18 +43,12 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001 - top-level CLI error boundary
             print(f"apply failed: {exc}", file=sys.stderr)
             return 1
-        failures = verify(desired, env)
-        if failures:
-            print("\n".join(f"FAIL: {f}" for f in failures), file=sys.stderr)
-            return 1
-        print("apply: ok")
-        return 0
 
     failures = verify(desired, env)
     if failures:
         print("\n".join(f"FAIL: {f}" for f in failures), file=sys.stderr)
         return 1
-    print("verify: ok")
+    print(f"{args.command}: ok")
     return 0
 
 
