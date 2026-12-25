@@ -7,7 +7,7 @@ import json
 import requests
 import yaml
 
-from .config import ARR, BAZARR, CONFIG_DIR, Env, read_api_key
+from ..config import ARR, BAZARR, CONFIG_DIR, Env, read_api_key
 
 
 def api_headers() -> dict[str, str]:

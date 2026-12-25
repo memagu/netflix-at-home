@@ -6,8 +6,8 @@ import time
 
 import requests
 
-from . import arr, bazarr, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
 from .config import ARR, BAZARR, JELLYFIN, PROWLARR, SEERR, Env
+from .services import arr, bazarr, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
 
 
 def wait_for(url: str, ready=(200,), timeout: float = 150) -> None:

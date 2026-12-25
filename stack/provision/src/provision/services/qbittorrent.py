@@ -6,7 +6,7 @@ import json
 
 import requests
 
-from .config import Env
+from ..config import Env
 
 QBT_HOST = "host.docker.internal"
 COLLECTION_ACTIONS = {"stop": 0, "remove": 1, "remove_with_content": 3}

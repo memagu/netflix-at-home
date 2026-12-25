@@ -6,7 +6,7 @@ import copy
 
 import requests
 
-from .config import ARR, FLARESOLVERR, PROWLARR, Env, Service, read_api_key
+from ..config import ARR, FLARESOLVERR, PROWLARR, Env, Service, read_api_key
 from .servarr import api_headers, ensure_web_auth, field_values, web_auth_problems
 
 

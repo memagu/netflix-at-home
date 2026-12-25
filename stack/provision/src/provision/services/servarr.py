@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import requests
 
-from .config import Env, read_api_key
+from ..config import Env, read_api_key
 
 
 def api_headers(app: str) -> dict[str, str]:

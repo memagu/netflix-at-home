@@ -6,7 +6,7 @@ import json
 
 import requests
 
-from .config import CONFIG_DIR, JELLYFIN, RADARR, SEERR, SONARR, Env, Service, read_api_key
+from ..config import CONFIG_DIR, JELLYFIN, RADARR, SEERR, SONARR, Env, Service, read_api_key
 
 REQUEST_PERMISSION = 32
 AUTO_APPROVE_PERMISSION = 128

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from . import arr, bazarr, je_plugin, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
+from . import je_plugin
 from .config import CONFIG_DIR, DOWNLOADS_DIR, MEDIA_DIR, Env, runtime_dirs
+from .services import arr, bazarr, jellyfin, jellyfin_enhanced, prowlarr, qbittorrent, seerr
 
 
 def verify_static(

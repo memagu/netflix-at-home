@@ -6,7 +6,7 @@ import copy
 
 import requests
 
-from .config import ARR, Env, Service
+from ..config import ARR, Env, Service
 from .qbittorrent import QBT_HOST
 from .servarr import api_headers, ensure_web_auth, field_values, web_auth_problems
 

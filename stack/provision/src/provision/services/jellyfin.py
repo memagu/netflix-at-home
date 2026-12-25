@@ -6,7 +6,7 @@ import copy
 
 import requests
 
-from .config import JELLYFIN, Env
+from ..config import JELLYFIN, Env
 
 AUTH_HEADER = (
     'MediaBrowser Client="netflix-at-home-provisioner", '

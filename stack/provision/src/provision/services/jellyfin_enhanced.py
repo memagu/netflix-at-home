@@ -6,9 +6,9 @@ import json
 
 import requests
 
+from ..config import BAZARR, RADARR, SEERR, SONARR, Env, read_api_key
+from ..je_plugin import JE_GUID
 from . import jellyfin, seerr
-from .config import BAZARR, RADARR, SEERR, SONARR, Env, read_api_key
-from .je_plugin import JE_GUID
 
 
 def link_mappings(env: Env) -> dict:
